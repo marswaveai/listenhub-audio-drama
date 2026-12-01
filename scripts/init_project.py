@@ -98,11 +98,23 @@ def init_project(
     }
 
 
-def sync_project(project_dir: Path) -> Path:
+def sync_project(project_dir: Path) -> dict:
     styles = load_styles()
     drama_path = project_dir / "drama.json"
     if not drama_path.exists():
         raise FileNotFoundError(f"drama.json not found in {project_dir}")
+
+    # Refresh the stage engine from the skill assets. It is library code, never edited per
+    # project, so syncing keeps every project on the same renderer as the skill.
+    engine_updated = False
+    engine_dst = project_dir / "stage" / "stage-engine.js"
+    if ENGINE_PATH.exists():
+        new_engine = ENGINE_PATH.read_text(encoding="utf-8")
+        old_engine = engine_dst.read_text(encoding="utf-8") if engine_dst.exists() else ""
+        if new_engine != old_engine:
+            engine_dst.parent.mkdir(parents=True, exist_ok=True)
+            engine_dst.write_text(new_engine, encoding="utf-8")
+            engine_updated = True
     drama = json.loads(drama_path.read_text(encoding="utf-8"))
     style_key = drama.get("style", "copperplate")
     style = styles.get(style_key, styles["copperplate"])
@@ -132,7 +144,7 @@ def sync_project(project_dir: Path) -> Path:
         "window.DRAMA_DATA = " + json.dumps(bundle, ensure_ascii=False, indent=2) + ";\n",
         encoding="utf-8",
     )
-    return out_js
+    return {"synced": str(out_js.resolve()), "engine_updated": engine_updated}
 
 
 def main() -> int:
@@ -157,8 +169,8 @@ def main() -> int:
         return 0
 
     if args.cmd == "sync":
-        out = sync_project(args.project_dir)
-        print(json.dumps({"synced": str(out.resolve())}, ensure_ascii=False, indent=2))
+        result = sync_project(args.project_dir)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
 
     return 1

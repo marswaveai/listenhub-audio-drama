@@ -148,6 +148,83 @@ def op_lumakey(img: Image.Image, white_point: int = 235, black_point: int = 40) 
     return Image.fromarray(arr.astype(np.uint8), "RGBA")
 
 
+def op_despeckle(
+    img: Image.Image,
+    min_area: int = 800,
+    alpha_threshold: int = 12,
+    harden: int = 0,
+) -> Image.Image:
+    """Delete tiny stray alpha islands (faint paper noise, dust) that inflate the trim bounding box.
+
+    `harden` first collapses very low alpha (anti-aliasing haze) to fully transparent so the
+    silhouette stays crisp; `min_area` then drops any remaining island smaller than that many px.
+    """
+    rgba = img.convert("RGBA")
+    arr = np.array(rgba)
+    alpha = arr[:, :, 3]
+    if harden > 0:
+        alpha = np.where(alpha < int(harden), 0, alpha).astype(np.uint8)
+
+    mask = alpha > int(alpha_threshold)
+    if not mask.any():
+        arr[:, :, 3] = alpha
+        return Image.fromarray(arr, "RGBA")
+
+    try:
+        from scipy import ndimage  # optional accelerator
+
+        labels, count = ndimage.label(mask)
+        if count == 0:
+            arr[:, :, 3] = alpha
+            return Image.fromarray(arr, "RGBA")
+        sizes = ndimage.sum(mask, labels, range(1, count + 1))
+        keep_ids = np.zeros(count + 1, dtype=bool)
+        keep_ids[1:] = sizes >= float(min_area)
+        keep = keep_ids[labels]
+    except Exception:
+        keep = _bfs_keep(mask, int(min_area))
+
+    arr[:, :, 3] = np.where(keep, alpha, 0).astype(np.uint8)
+    return Image.fromarray(arr, "RGBA")
+
+
+def _bfs_keep(mask: np.ndarray, min_area: int) -> np.ndarray:
+    """Fallback connected-component filter without scipy (4-neighbour BFS)."""
+    from collections import deque
+
+    h, w = mask.shape
+    visited = np.zeros((h, w), dtype=bool)
+    keep = np.zeros((h, w), dtype=bool)
+    ys, xs = np.where(mask)
+    for sy, sx in zip(ys.tolist(), xs.tolist()):
+        if visited[sy, sx]:
+            continue
+        comp: list[tuple[int, int]] = []
+        q = deque([(sy, sx)])
+        visited[sy, sx] = True
+        while q:
+            cy, cx = q.popleft()
+            comp.append((cy, cx))
+            for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not visited[ny, nx]:
+                    visited[ny, nx] = True
+                    q.append((ny, nx))
+        if len(comp) >= min_area:
+            for cy, cx in comp:
+                keep[cy, cx] = True
+    return keep
+
+
+def op_inset(img: Image.Image, px: int = 8) -> Image.Image:
+    """Trim a few px off every edge to discard generator border lines/frame artifacts."""
+    rgba = img.convert("RGBA")
+    w, h = rgba.size
+    px = max(0, int(px))
+    if px * 2 >= min(w, h):
+        return rgba
+    return rgba.crop((px, px, w - px, h - px))
+
+
 def op_trim(img: Image.Image, pad: int = 4) -> tuple[Image.Image, dict]:
     """Crop transparent margins and return foot/center anchor metadata."""
     rgba = img.convert("RGBA")
@@ -373,6 +450,15 @@ def run_prep_config(prep_path: Path, out_dir: Path, style_key: str) -> dict:
                     white_point=int(params.get("white_point", 235)),
                     black_point=int(params.get("black_point", 40)),
                 )
+            elif op_name == "despeckle":
+                img = op_despeckle(
+                    img,
+                    min_area=int(params.get("min_area", 800)),
+                    alpha_threshold=int(params.get("alpha_threshold", 12)),
+                    harden=int(params.get("harden", 0)),
+                )
+            elif op_name == "inset":
+                img = op_inset(img, px=int(params.get("px", 8)))
             elif op_name == "level":
                 img = op_level(img, edge=str(params.get("edge", "top")))
             elif op_name == "loop":

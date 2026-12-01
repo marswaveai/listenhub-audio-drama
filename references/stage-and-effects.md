@@ -19,6 +19,21 @@
 
 See `examples/starter-ink-shadow/drama.json` for a complete multi-scene declarative example.
 
+### Overlay Visibility (final-cut cleanliness)
+
+By default a finished cut shows **only the subtitle** — role chips, director notes, SFX cue labels, and setting cards stay out of frame because they are production scaffolding, not story. A viewer should read the film, not the stage directions. Flip any of them on per project when the frame is deliberately a making-of:
+
+| `drama.json` field | Default | Effect |
+| --- | --- | --- |
+| `showRoleChip` | `false` | The accent chip above the caption (`旁白`, `诸葛亮 · 儒雅青年`) |
+| `showDirection` | `false` | The acting/delivery note next to the chip (`语调微沉`) |
+| `showCues` | `false` | The top-left typewriter SFX cue (`[音效] 醒木一拍`) |
+| `showCards` | `false` | The top-right setting card (ambience / music / cast notes) |
+
+If the key is absent, the overlay is off. URL overrides still work for previewing: `?prompt=1` turns every overlay on at once, `?sub=0` hides subtitles.
+
+The dialogue stays legible without a chip because each character has their own voice; adding a name badge to every line is a radio-drama convention that reads as UI, not as film.
+
 ---
 
 ## 2. Optional Custom Scenes (`window.CUSTOM_SCENES[sceneId]`)

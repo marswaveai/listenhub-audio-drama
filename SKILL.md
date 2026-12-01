@@ -11,6 +11,7 @@ Turn novels, history episodes, or drama scripts into polished **1080p motion-com
 1. **Smart 3-Tier Media Routing** — Prioritize **ListenHub SeedAudio 1.5 (`listenhub-voice-1.5`) OpenAPI** when `LISTENHUB_API_KEY` is set; automatically use **host built-in TTS / BGM / image tools** (e.g. Cola native voice & image capabilities) when running without an API key; or accept **user-supplied audio & stills**.
 2. **Cinema-Grade Declarative Stage (Zero Custom JS Needed)** — Fill structured fields in `drama.json` (`camera`, `actors` with automatic ground shadows & pose swaps, 6 built-in pure-time `particles`, fullscreen/card `inserts`, and `flashes`). Even lightweight models (e.g. DeepSeek Flash) can produce consistent, cinematic 1080p episodes on the first try without hand-coding JavaScript.
 3. **Automatic Caption Splitting & Visual Pre-Render Guards** — Long lines auto-split cleanly into 1–2 line subtitles; `render_video.py` catches unmounted scenes, blank frames, broken images, and caption overflows before encoding.
+4. **Live Browser Preview Before Rendering** — `preview_stage.py` serves the stage so the whole episode plays in real time in a normal browser (or gets screen-recorded) while a full 1080p render is still minutes away. The final cut carries subtitles only — no role chips, director notes, or cue labels.
 
 Start from the bundled 30-second golden template in `examples/starter-ink-shadow/` whenever unsure about schema details.
 
@@ -146,12 +147,26 @@ Prefer declarative scenes in `my-drama/drama.json` over hand-writing `stage/scen
 
 Copy `examples/starter-ink-shadow/drama.json` as your starting point. Only write custom `window.CUSTOM_SCENES[sceneId]` JS (see [references/stage-and-effects.md](./references/stage-and-effects.md)) when you need bespoke geometric diagrams or split-screen effects beyond the declarative primitives.
 
-## Step 6: Sync, Verify, & Render 1080p MP4
+## Step 6: Preview Live in the Browser (Do This Before Rendering)
+
+Rendering thousands of 1080p frames through headless Chrome takes minutes on a slow machine. The stage itself plays in real time in a normal browser, and it is the exact same deterministic renderer, so the preview is what the MP4 will contain.
 
 ```bash
-# Sync drama.json + timing.json + styles.json -> stage/drama-data.js
+# Sync drama.json + timing.json + styles.json -> stage/drama-data.js (also refreshes stage-engine.js)
 python3 scripts/init_project.py sync my-drama
 
+# Serve the project and open it — watch it in real time, then judge the cut
+python3 scripts/preview_stage.py --project my-drama
+
+# Clean recording surface: no control bar, click / Space to play, ←/→ to step
+python3 scripts/preview_stage.py --project my-drama --hud off --at 42
+```
+
+Use the preview to fix timing, framing, and caption breaks first — every fix is instant here and costs minutes in a render. If the user needs a file right now and the machine is slow, screen-record the HUD-less preview; come back for the encoded MP4 later.
+
+## Step 7: Verify & Render 1080p MP4
+
+```bash
 # Snapshot key beats for visual review (Frame 0 cover + mid-scenes)
 python3 scripts/render_video.py --project my-drama --snapshot-at 0,5,18,35 --snapshot-dir my-drama/review
 
@@ -166,7 +181,7 @@ python3 scripts/render_video.py \
   --fps 30 --fade-out 0.4
 ```
 
-Verify the final MP4 with `ffprobe` (both H.264 video and AAC audio streams present) and visually inspect at least Frame 0 and two mid-video snapshots before delivering.
+Verify the final MP4 with `ffprobe` (both H.264 video and AAC audio streams present) and visually inspect at least Frame 0 and two mid-video snapshots before delivering. Check one frame for stray overlays: a finished cut shows the subtitle only.
 
 ## Bundled Resources
 

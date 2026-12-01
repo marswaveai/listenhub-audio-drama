@@ -300,6 +300,14 @@
       this.exportMode = params.get("export") === "1";
       this.showCaptions = params.get("sub") !== "0";
       this.showPromptOverlay = params.get("prompt") !== "0";
+      // Overlay visibility. A finished film shows ONLY subtitles — role chips, director notes,
+      // SFX cue labels and setting cards are production scaffolding, not story, so they are off
+      // by default. Turn any of them on per project when the frame is meant to be a making-of.
+      this.showRoleChip = this.drama.showRoleChip === true;
+      this.showDirection = this.drama.showDirection === true;
+      this.showCues = this.drama.showCues === true;
+      this.showCards = this.drama.showCards === true;
+      this.showHud = params.get("hud") !== "0";
       this.initialT = params.has("t") ? parseFloat(params.get("t")) || 0 : 0;
 
       this._applyTheme();
@@ -376,6 +384,12 @@
       const audioInput = document.getElementById("hud-audio-file");
       const audioEl = document.getElementById("preview-audio");
 
+      // HUD-less preview: the control bar disappears so the frame can be screen-recorded
+      // cleanly; click the picture or press Space to play/pause.
+      if (!this.showHud) {
+        this.elHud.style.display = "none";
+      }
+
       if (slider) {
         slider.max = String(this.duration);
         slider.step = "0.033";
@@ -411,20 +425,49 @@
         if (playing) requestAnimationFrame(tick);
       };
 
-      if (playBtn) {
-        playBtn.addEventListener("click", () => {
-          playing = !playing;
-          playBtn.textContent = playing ? "暂停" : "播放";
-          if (playing) {
-            if (currentT >= this.duration - 0.05) currentT = 0;
-            lastWall = performance.now();
-            if (audioEl && audioEl.src) {
-              audioEl.currentTime = currentT;
-              audioEl.play().catch(() => {});
-            }
-            requestAnimationFrame(tick);
-          } else if (audioEl && !audioEl.paused) {
-            audioEl.pause();
+      const togglePlay = () => {
+        if (this.exportMode) return;
+        playing = !playing;
+        if (playBtn) playBtn.textContent = playing ? "暂停" : "播放";
+        if (playing) {
+          if (currentT >= this.duration - 0.05) currentT = 0;
+          lastWall = performance.now();
+          if (audioEl && audioEl.src) {
+            audioEl.currentTime = currentT;
+            audioEl.play().catch(() => {});
+          }
+          requestAnimationFrame(tick);
+        } else if (audioEl && !audioEl.paused) {
+          audioEl.pause();
+        }
+      };
+
+      if (playBtn) playBtn.addEventListener("click", togglePlay);
+
+      // Click the picture or hit Space to play/pause — this is what makes a HUD-less
+      // stage recordable: hide the control bar, press record, then click once.
+      if (!this.exportMode && !this.showHud) {
+        if (this.elStage) {
+          this.elStage.style.cursor = "pointer";
+          this.elStage.addEventListener("click", (e) => {
+            if (e.target.closest("#preview-hud")) return;
+            togglePlay();
+          });
+        }
+        document.addEventListener("keydown", (e) => {
+          if (e.code === "Space" || e.key === " ") {
+            e.preventDefault();
+            togglePlay();
+          } else if (e.key === "ArrowRight") {
+            currentT = Math.min(this.duration, currentT + (e.shiftKey ? 1 : 0.2));
+            if (audioEl && audioEl.src) audioEl.currentTime = currentT;
+            this.renderAt(currentT);
+            updateHud(currentT);
+          } else if (e.key === "ArrowLeft") {
+            currentT = Math.max(0, currentT - (e.shiftKey ? 1 : 0.2));
+            if (audioEl && audioEl.src) audioEl.currentTime = currentT;
+            this.renderAt(currentT);
+            updateHud(currentT);
           }
         });
       }
@@ -991,12 +1034,12 @@
           this.elCaptionWrap.style.opacity = String(clamp(Math.min(fadeIn, fadeOut), 0, 1));
           if (this.elCaptionText) this.elCaptionText.textContent = currentLine.text || "";
           if (this.elRoleChip) {
-            const showMeta = this.showPromptOverlay && currentLine.role;
+            const showMeta = this.showPromptOverlay && this.showRoleChip && currentLine.role;
             this.elRoleChip.style.display = showMeta ? "inline-flex" : "none";
             this.elRoleChip.textContent = currentLine.role || "";
           }
           if (this.elDirection) {
-            const showDir = this.showPromptOverlay && currentLine.direction;
+            const showDir = this.showPromptOverlay && this.showDirection && currentLine.direction;
             this.elDirection.style.display = showDir ? "inline-flex" : "none";
             this.elDirection.textContent = currentLine.direction || "";
           }
@@ -1014,7 +1057,7 @@
         }
       }
       if (this.elCueBox && this.elCueText) {
-        if (!this.showPromptOverlay || !activeCue) {
+        if (!this.showPromptOverlay || !this.showCues || !activeCue) {
           this.elCueBox.style.opacity = "0";
         } else {
           const full = `[${activeCue.kind || "音效"}] ${activeCue.text || ""}`;
@@ -1037,7 +1080,7 @@
         }
       }
       if (this.elCardBox && this.elCardTitle && this.elCardBody) {
-        if (!this.showPromptOverlay || !activeCard) {
+        if (!this.showPromptOverlay || !this.showCards || !activeCard) {
           this.elCardBox.style.opacity = "0";
           this.elCardBox.style.transform = "translate3d(24px, 0, 0)";
         } else {

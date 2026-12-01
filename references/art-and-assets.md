@@ -33,7 +33,8 @@ Changing framing every **3–8 seconds** keeps a still-plus-code video feeling g
      --ratio 3:4 --size 2K --out raw/pose-hero-stand.png
    ```
    `scripts/listenhub_image.py` automatically base64-encodes local image paths into `inlineData` (and uses `fileData` for `http(s)://` URLs), reusing your `LISTENHUB_API_KEY`.
-4. **Prevent prop-duplication errors:** If a character drops a bag or puts down a lantern, generate both a "holding prop" pose and an "empty-handed" pose, plus a separate cutout of the prop itself. Swap poses on the exact release frame.
+5. **Compare background brightness to the costume before choosing an op.** A white-robed character on a white plate is the hardest case: the flood fill cannot separate cloth from paper and eats the garment. Ask the image model for a **flat neutral grey plate clearly darker than the costume** (or a bright white plate with *opaque, solid* dark clothing), then cut with `unwhite` + `despeckle`. Check every cutout on the checkerboard preview before choreography — a cutout that looks fine at 100 px falls apart at 640 px on a dark stage.
+6. **Prevent prop-duplication errors:** If a character drops a bag or puts down a lantern, generate both a "holding prop" pose and an "empty-handed" pose, plus a separate cutout of the prop itself. Swap poses on the exact release frame.
 5. **Estimate credits upfront:** Run `python3 scripts/listenhub_image.py estimate --size 2K` before large batches (`seedream-5-5`: 6 credits for 1K, 15 credits for 2K).
 
 ## Local Post-Processing Recipes (`tools/prep.json`)
@@ -86,8 +87,10 @@ Example `tools/prep.json`:
 ```
 
 ### When to use which op
-- **`unwhite`** — Default for i2i cutouts returned on solid white/parchment paper. Flood-fills only from image borders so white collars, eyeballs, or paper bags inside the silhouette never get punched through. Tune `threshold` (22–42) if faint halos remain.
-- **`lumakey`** — Best for dark silhouettes, ink washes, or monochrome linework on white paper (`ink-shadow`, `woodcut`, `noir-manga`).
+- **`inset`** — First step for AI-generated cutouts: `{ "op": "inset", "px": 20 }` trims a few px off every edge to drop generator border lines, thin frames, or corner seals that would otherwise pin the trim bounding box to the full canvas.
+- **`unwhite`** — Default for i2i cutouts returned on solid white/parchment paper. Flood-fills only from image borders so white collars, eyeballs, or paper bags inside the silhouette never get punched through. Tune `threshold` (22–42) if faint halos remain. Set `"remove_holes": false` when the costume itself is white and semi-transparent — otherwise large white fabric areas get mistaken for enclosed background holes.
+- **`lumakey`** — Best for dark silhouettes, ink washes, or monochrome linework on white paper (`ink-shadow`, `woodcut`, `noir-manga`). Prefer it when the subject is uniformly dark and the paper is uniformly light; if the garment and the background sit at similar brightness, `unwhite` on a truly flat white plate is more reliable.
+- **`despeckle`** — `{ "op": "despeckle", "min_area": 1200, "harden": 45 }` deletes stray alpha islands (faint paper noise, dust, watermark speckles) and hardens near-transparent haze. Without it a single surviving 2-px speck at the canvas edge inflates the `trim` bounding box, so a 400-px-tall character gets loaded as a 2000-px canvas and renders tiny.
 - **`level` + `loop`** — Mandatory for scrolling road/building strips. First prompt Seedream for `正面平视横带，左右两端高度一致，无消失点`, then run `level` to flatten residual tilt and `loop` to cross-fade the seam seamlessly.
 - **`puppet`** — Adds the chosen style preset's paper-cut rim border and soft drop shadow so every character cutout pops cleanly off dark backgrounds.
 - **`trim`** — Removes excess margins and writes `foot_y`, `foot_x`, and `bottom_pad` into `assets/img/manifest.json` so pose swaps stay planted on the floor.

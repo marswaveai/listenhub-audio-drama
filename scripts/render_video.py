@@ -305,6 +305,10 @@ class HeadlessStageSession:
             "Page.captureScreenshot",
             {
                 "format": "png",
+                # Lossless, but encoded at the fastest compression level: a 1080p PNG drops
+                # from ~2.9 MB to a fraction of that in encode time, which is the whole
+                # bottleneck of a long render. Pixels are identical either way.
+                "optimizeForSpeed": True,
                 "clip": {"x": 0, "y": 0, "width": self.width, "height": self.height, "scale": 1},
             },
         )
@@ -412,6 +416,175 @@ def verify_stage_nonblank(sess: HeadlessStageSession, dur: float) -> dict:
     }
 
 
+def _capture_segment(
+    project_root: Path,
+    stage_rel: str,
+    width: int,
+    height: int,
+    query: str,
+    fps: int,
+    crf: int,
+    start_idx: int,
+    end_idx: int,
+    dur: float,
+    fade_out: float,
+    seg_path: Path,
+    label: str,
+) -> dict:
+    """Capture one contiguous frame range into its own H.264 segment."""
+    seg_start_t = start_idx / fps
+    seg_end_t = end_idx / fps
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        "-f", "image2pipe", "-vcodec", "png", "-r", str(fps), "-i", "pipe:0",
+    ]
+    vf = []
+    if fade_out > 0 and dur > fade_out and seg_end_t > dur - fade_out:
+        local_start = max(0.0, (dur - fade_out) - seg_start_t)
+        local_dur = max(0.05, min(fade_out, (seg_end_t - seg_start_t) - local_start))
+        vf.append(f"fade=t=out:st={local_start:.3f}:d={local_dur:.3f}")
+    if vf:
+        cmd += ["-vf", ",".join(vf)]
+    cmd += [
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", str(crf),
+        "-preset", "medium", "-r", str(fps), str(seg_path),
+    ]
+
+    with HeadlessStageSession(project_root, stage_rel, width=width, height=height, query=query) as sess:
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+        assert proc.stdin is not None
+        t0 = time.time()
+        done = 0
+        try:
+            for frame_idx in range(start_idx, end_idx):
+                proc.stdin.write(sess.capture_frame_png(frame_idx / fps))
+                done += 1
+                if done % 120 == 0:
+                    rate = done / max(1e-6, time.time() - t0)
+                    print(
+                        f"[{label}] {done}/{end_idx - start_idx} frames ({rate:.2f} fps)",
+                        file=sys.stderr,
+                    )
+        finally:
+            proc.stdin.close()
+            if proc.wait() != 0:
+                raise RuntimeError(f"FFmpeg segment {seg_path.name} exited with code {proc.returncode}")
+
+    return {"seg": str(seg_path), "frames": done, "seconds": round(time.time() - t0, 1),
+            "fps": round(done / max(1e-6, time.time() - t0), 2)}
+
+
+def render_mp4_parallel(
+    project_root: Path,
+    stage_rel: str,
+    audio_path: Optional[Path],
+    output_path: Path,
+    dur: float,
+    fps: int,
+    width: int,
+    height: int,
+    query: str,
+    fade_out: float,
+    crf: int,
+    workers: int,
+) -> dict:
+    """Split the timeline across independent Chrome+FFmpeg workers, then concat and mux.
+
+    One headless tab captures well under 2 frames per second at 1080p, so a two-minute
+    episode used to take an hour. Each worker owns a contiguous slice of frames, its own
+    browser, and its own encoder; the slices are concatenated losslessly with the concat
+    demuxer afterwards. The stage is a pure function of time, so slicing changes nothing
+    about the result.
+    """
+    total_frames = max(1, int(round(dur * fps)))
+    chunk = -(-total_frames // workers)  # ceil
+    ranges = []
+    for w in range(workers):
+        s = w * chunk
+        e = min(total_frames, (w + 1) * chunk)
+        if s < e:
+            ranges.append((w, s, e))
+    if len(ranges) <= 1:
+        return render_mp4(
+            project_root, stage_rel, audio_path, output_path, dur, fps,
+            width, height, query, fade_out, crf, check_visual_guard=False,
+        )
+
+    tmp_dir = Path(tempfile.mkdtemp(prefix="cola_segments_"))
+    results: list[Optional[dict]] = [None] * len(ranges)
+    errors: list[str] = []
+    t0 = time.time()
+
+    def run(i: int, w: int, s: int, e: int) -> None:
+        try:
+            results[i] = _capture_segment(
+                project_root, stage_rel, width, height, query, fps, crf,
+                s, e, dur, fade_out, tmp_dir / f"seg_{i:03d}.mp4", f"w{w}",
+            )
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"worker {w}: {exc}")
+
+    threads = [
+        threading.Thread(target=run, args=(i, w, s, e), daemon=True)
+        for i, (w, s, e) in enumerate(ranges)
+    ]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    if errors:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        raise RuntimeError("Parallel render failed:\n" + "\n".join(errors))
+
+    concat_list = tmp_dir / "concat.txt"
+    concat_list.write_text(
+        "".join(f"file '{r['seg']}'\n" for r in results if r), encoding="utf-8"
+    )
+    silent_video = tmp_dir / "joined.mp4"
+    subprocess.run(
+        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat",
+         "-safe", "0", "-i", str(concat_list), "-c", "copy", str(silent_video)],
+        check=True,
+    )
+
+    mux = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(silent_video)]
+    if audio_path and audio_path.exists():
+        mux += ["-i", str(audio_path)]
+    mux += ["-c:v", "copy"]
+    if audio_path and audio_path.exists():
+        a_filters = []
+        if fade_out > 0 and dur > fade_out:
+            a_filters.append(f"afade=t=out:st={dur - fade_out:.3f}:d={fade_out:.3f}")
+        if a_filters:
+            mux += ["-af", ",".join(a_filters)]
+        mux += ["-c:a", "aac", "-b:a", "192k", "-shortest"]
+    mux += ["-movflags", "+faststart", "-t", f"{dur:.3f}", str(output_path)]
+    subprocess.run(mux, check=True)
+
+    elapsed = round(time.time() - t0, 1)
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+    print(
+        json.dumps({"workers": len(ranges), "frames": total_frames,
+                    "seconds": elapsed,
+                    "fps": round(total_frames / max(1e-6, elapsed), 2)},
+                   ensure_ascii=False),
+        file=sys.stderr,
+    )
+    return {
+        "output": str(output_path.resolve()),
+        "frames": total_frames,
+        "workers": len(ranges),
+        "seconds": elapsed,
+        "probe": probe_media(output_path),
+    }
+
+
+def default_workers() -> int:
+    """One capture is slow, but four browsers plus four encoders can starve the machine."""
+    cpu = os.cpu_count() or 2
+    return max(1, min(6, cpu // 2))
+
+
 def render_mp4(
     project_root: Path,
     stage_rel: str,
@@ -425,6 +598,7 @@ def render_mp4(
     fade_out: float,
     crf: int,
     check_visual_guard: bool = True,
+    workers: int = 1,
 ) -> dict:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with HeadlessStageSession(project_root, stage_rel, width=width, height=height, query=query) as sess:
@@ -447,6 +621,14 @@ def render_mp4(
                     "Consider running align_audio.py/mix_audio.py with --max-caption-chars 22.",
                     file=sys.stderr,
                 )
+
+    if workers > 1 and dur > 0.8:
+        return render_mp4_parallel(
+            project_root, stage_rel, audio_path, output_path, dur, fps,
+            width, height, query, fade_out, crf, workers,
+        )
+
+    with HeadlessStageSession(project_root, stage_rel, width=width, height=height, query=query) as sess:
         total_frames = max(1, int(round(dur * fps)))
 
         ff_cmd = [
@@ -583,6 +765,12 @@ def main() -> int:
     parser.add_argument("--snapshot-dir", type=Path, default=Path("review"))
     parser.add_argument("--check-determinism", default=None, help="Comma-separated timestamps for forward/reverse pixel diff")
     parser.add_argument("--skip-visual-guard", action="store_true", help="Disable pre-render blank-frame / empty-scene guard")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=0,
+        help="Parallel render workers (0 = auto: half the CPU cores, capped at 6). Each worker runs its own headless Chrome and encoder.",
+    )
     args = parser.parse_args()
 
     project_root = args.project.resolve()
@@ -625,6 +813,7 @@ def main() -> int:
         fade_out=args.fade_out,
         crf=args.crf,
         check_visual_guard=not args.skip_visual_guard,
+        workers=args.workers or default_workers(),
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0

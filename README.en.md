@@ -78,12 +78,22 @@ python3 scripts/listenhub_voice.py generate --text-file my-drama/prompts/seedaud
 python3 scripts/listenhub_voice.py transcribe my-drama/audio/master.mp3 --out my-drama/tools/transcript.json
 python3 scripts/align_audio.py --audio my-drama/audio/master.mp3 --script my-drama/prompts/part1.txt --listenhub-transcript my-drama/tools/transcript.json --output my-drama/tools/timing.json
 
-# 4. Prep cutouts, sync drama.json, verify determinism, and render 1080p30 MP4
+# 4. Prep cutouts, sync drama.json, preview live in a browser, then render 1080p30 MP4
 python3 scripts/prep_assets.py my-drama/tools/prep.json --out-dir my-drama/assets/img
 python3 scripts/init_project.py sync my-drama
+
+# Real-time preview: the whole film plays in a normal browser, so slow machines don't wait
+python3 scripts/preview_stage.py --project my-drama
+# Clean recording surface: no control bar, click / Space to play, arrow keys to step
+python3 scripts/preview_stage.py --project my-drama --hud off
+
 python3 scripts/render_video.py --project my-drama --check-determinism 0.2,10,20
 python3 scripts/render_video.py --project my-drama --audio my-drama/audio/master.mp3 --output my-drama/output-1080p.mp4
 ```
+
+Rendering fans out across parallel workers (half the CPU cores by default, each with its own headless Chrome and encoder) and concatenates the slices losslessly — roughly five times faster than a single process. Force `--workers 1` to render serially.
+
+The finished cut carries subtitles only. Role chips, director notes, SFX cue labels and setting cards are off unless a project opts in via `showRoleChip` / `showDirection` / `showCues` / `showCards` in `drama.json`.
 
 ## Tests
 
