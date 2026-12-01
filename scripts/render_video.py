@@ -345,7 +345,7 @@ def probe_media(path: Path) -> dict:
 
 
 def verify_stage_nonblank(sess: HeadlessStageSession, dur: float) -> dict:
-    """Guard against silent unmounted scenes / blank black frames before burning a full render."""
+    """Guard against silent unmounted scenes, broken images, blank black frames, and caption overflow."""
     sample_times = sorted(
         {
             round(min(dur * 0.25, max(1.0, dur * 0.2)), 2),
@@ -358,6 +358,8 @@ def verify_stage_nonblank(sess: HeadlessStageSession, dur: float) -> dict:
     checks = []
     blank_hits = []
     empty_dom_hits = []
+    broken_img_srcs = []
+    caption_warnings = []
 
     for t in sample_times:
         png = sess.capture_frame_png(t)
@@ -365,33 +367,48 @@ def verify_stage_nonblank(sess: HeadlessStageSession, dur: float) -> dict:
             "(() => { const hosts = Array.from(document.querySelectorAll('#scenes-root .scene-host')); "
             "const visible = hosts.filter(h => getComputedStyle(h).display !== 'none' && parseFloat(getComputedStyle(h).opacity || '1') > 0.05); "
             "const el = visible[0] || hosts[0]; "
-            "return el ? { children: el.children.length, imgs: el.querySelectorAll('img').length, hostCount: hosts.length } "
-            ": { children: 0, imgs: 0, hostCount: 0 }; })()"
+            "const imgs = el ? Array.from(el.querySelectorAll('img')).filter(i => (i.getAttribute('src') || '').trim()) : []; "
+            "const broken = imgs.filter(i => !i.complete || i.naturalWidth === 0).map(i => i.getAttribute('src')); "
+            "const cap = document.getElementById('caption-text'); "
+            "const capLines = cap && cap.textContent.trim() ? Math.round(cap.getBoundingClientRect().height / (parseFloat(getComputedStyle(cap).lineHeight) || 44)) : 0; "
+            "return el ? { children: el.children.length, imgs: imgs.length, broken, capLines, hostCount: hosts.length } "
+            ": { children: 0, imgs: 0, broken: [], capLines: 0, hostCount: 0 }; })()"
         )
         arr = np.array(Image.open(io.BytesIO(png)).convert("RGB"), dtype=np.float32)
         # Inspect main stage visual band (top 72%, excluding bottom caption bar)
         main_band = arr[: int(arr.shape[0] * 0.72), :, :]
         mean_luma = float(main_band.mean())
         std_luma = float(main_band.std())
+        broken = list((dom_ok or {}).get("broken") or [])
+        cap_lines = int((dom_ok or {}).get("capLines", 0))
         item = {
             "t": t,
             "mean_luma": round(mean_luma, 2),
             "std_luma": round(std_luma, 2),
             "scene_children": int((dom_ok or {}).get("children", 0)),
             "scene_imgs": int((dom_ok or {}).get("imgs", 0)),
+            "broken_imgs": broken,
+            "caption_lines": cap_lines,
         }
         checks.append(item)
         if item["scene_children"] == 0:
             empty_dom_hits.append(t)
         if mean_luma < 11.0 and std_luma < 14.0:
             blank_hits.append(t)
+        for b in broken:
+            if b not in broken_img_srcs:
+                broken_img_srcs.append(b)
+        if cap_lines > 2:
+            caption_warnings.append({"t": t, "lines": cap_lines})
 
-    ok = len(empty_dom_hits) == 0 and len(blank_hits) == 0
+    ok = len(empty_dom_hits) == 0 and len(blank_hits) == 0 and len(broken_img_srcs) == 0
     return {
         "ok": ok,
         "checks": checks,
         "empty_dom_at": empty_dom_hits,
         "blank_frames_at": blank_hits,
+        "broken_imgs": broken_img_srcs,
+        "caption_warnings": caption_warnings,
     }
 
 
@@ -417,11 +434,18 @@ def render_mp4(
             guard = verify_stage_nonblank(sess, dur)
             if not guard["ok"]:
                 raise RuntimeError(
-                    "Visual non-blank guard FAILED before render! "
-                    f"empty_dom_at={guard['empty_dom_at']}, blank_frames_at={guard['blank_frames_at']}. "
-                    "Verify your scenes are registered on `window.CUSTOM_SCENES[sceneId]` (not a mismatched global) "
-                    "and that images use valid relative paths. Use --skip-visual-guard to override intentionally dark scenes.\n"
+                    "Visual pre-render guard FAILED! "
+                    f"empty_dom_at={guard['empty_dom_at']}, blank_frames_at={guard['blank_frames_at']}, "
+                    f"broken_imgs={guard['broken_imgs']}. "
+                    "Verify your declarative drama.json or window.CUSTOM_SCENES[sceneId] registration "
+                    "and ensure all relative image paths exist. Use --skip-visual-guard to override.\n"
                     f"Details: {json.dumps(guard['checks'], ensure_ascii=False)}"
+                )
+            if guard.get("caption_warnings"):
+                print(
+                    f"[warn] Some sampled captions exceeded 2 lines: {guard['caption_warnings']}. "
+                    "Consider running align_audio.py/mix_audio.py with --max-caption-chars 22.",
+                    file=sys.stderr,
                 )
         total_frames = max(1, int(round(dur * fps)))
 

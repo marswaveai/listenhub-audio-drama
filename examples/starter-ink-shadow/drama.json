@@ -1,0 +1,85 @@
+{
+  "title": "明朝那些事儿",
+  "subtitle": "朱重八开局 · 声明式零 JS 范本",
+  "style": "ink-shadow",
+  "fps": 30,
+  "duration": 32.0,
+  "coverHold": 0.6,
+  "coverImage": "../assets/img/cover.png",
+  "audioSrc": "../audio/master.mp3",
+  "scenes": [
+    {
+      "id": "scene-village",
+      "title": "钟离村户籍档案",
+      "start": 0.0,
+      "end": 13.5,
+      "background": "../assets/img/bg_village.png",
+      "camera": {
+        "mode": "push-in",
+        "fromScale": 1.01,
+        "toScale": 1.08
+      },
+      "mist": true,
+      "mistAlpha": 0.14,
+      "particles": { "type": "dust", "count": 32, "opacity": 0.55 },
+      "actors": [
+        {
+          "id": "chongba-young",
+          "slot": "left",
+          "bottom": 168,
+          "maxHeight": 610,
+          "motion": "breathe",
+          "groundShadow": true,
+          "src": "../assets/img/pose_stand.png"
+        }
+      ],
+      "inserts": [
+        {
+          "start": 1.2,
+          "end": 6.2,
+          "src": "../assets/img/ins_scroll.png",
+          "mode": "card",
+          "position": "right"
+        }
+      ]
+    },
+    {
+      "id": "scene-temple",
+      "title": "出皇觉寺立志",
+      "start": 13.5,
+      "end": 32.0,
+      "background": "../assets/img/bg_temple.png",
+      "camera": {
+        "mode": "push-in",
+        "fromScale": 1.02,
+        "toScale": 1.11,
+        "shakes": [
+          { "at": 20.2, "duration": 0.45, "amp": 16 },
+          { "at": 25.2, "duration": 0.5, "amp": 18 }
+        ]
+      },
+      "mist": true,
+      "mistColor": "210, 175, 130",
+      "mistAlpha": 0.18,
+      "particles": { "type": "leaves", "count": 28, "opacity": 0.8 },
+      "actors": [
+        {
+          "id": "chongba-hero",
+          "slot": "center",
+          "bottom": 168,
+          "maxHeight": 640,
+          "motion": "breathe",
+          "groundShadow": true,
+          "poses": [
+            { "at": 13.5, "src": "../assets/img/pose_stand.png" },
+            { "at": 20.2, "src": "../assets/img/pose_resolve.png", "scale": 1.05 }
+          ]
+        }
+      ],
+      "flashes": [
+        { "at": 20.2, "duration": 0.25, "color": "#d94b38", "peakOpacity": 0.45 },
+        { "at": 25.2, "duration": 0.3, "color": "#f6ddb0", "peakOpacity": 0.5 }
+      ]
+    }
+  ]
+}

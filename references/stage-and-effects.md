@@ -1,13 +1,33 @@
-# Deterministic Stage & Visual Effects Cookbook
+# Declarative Stage Engine & Visual Effects Cookbook (v2.0)
 
-## Core Contract: Every Pixel Is a Pure Function of `t`
+## 1. Declarative-First Authoring (Recommended — Zero Custom JS!)
 
-Headless rendering seeks `window.__STAGE__.renderAt(t)` frame by frame via Chrome DevTools Protocol. Any animation relying on CSS transitions, `setInterval`, `requestAnimationFrame` deltas, or `Math.random()` will drift, flicker, or fail the forward/reverse determinism check.
+90% of audio-drama episodes need **zero custom JavaScript**. Put your scene choreography directly in `drama.json` and let `assets/stage-engine.js` render pure-`t`, pixel-deterministic motion automatically. This keeps output quality high even on fast/lightweight models (such as DeepSeek Flash).
 
-Rules:
-- Never use `Math.random()`. Use `ColaStage.rnd(seed, index)` or `ColaStage.noise1(x, seed)`.
-- Never accumulate `x += vx * dt`. Compute `x(t)` analytically or via `ColaStage.integrate(...)`.
-- Register every custom scene on **`window.CUSTOM_SCENES[sceneId]`** — never invent another global name!
+### Supported Declarative Scene Fields (`drama.json` → `scenes[]`)
+
+| Field | Type & Example | What It Renders |
+| --- | --- | --- |
+| `background` | `"../assets/img/bg_village.png"` | Full-bleed 16:9 backdrop with smooth camera zoom/pan |
+| `camera` | `{ "mode": "push-in", "fromScale": 1.02, "toScale": 1.1, "shakes": [{"at": 14.2, "duration": 0.45, "amp": 16}] }` | `mode`: `push-in` / `pull-out` / `pan-left` / `pan-right` / `static`; `shakes[]` shakes the entire camera rig on thunder, slams, or punchlines |
+| `layers` | `[{ "src": "../assets/img/fg_tree.png", "speed": -35, "z": 12 }]` | Scrolling parallax mid/foreground strips |
+| `actors` | `[{ "id": "hero", "slot": "center", "bottom": 170, "maxHeight": 620, "motion": "breathe", "groundShadow": true, "poses": [{"at": 0, "src": "../assets/img/pose_a.png"}, {"at": 12.5, "src": "../assets/img/pose_b.png"}] }]` | Multi-character staging (`slot`: `"left"` = 520px, `"center"` = 960px, `"right"` = 1400px, or explicit `x`). Includes automatic soft ground shadows, entry/exit fades (`start`/`end`), `breathe` / `walk` / `idle` motion, `flipX`, and elastic pose swaps |
+| `mist` | `true` (plus `mistColor`, `mistAlpha`, `mistOpacity`) | Seamless drifting ink/fog atmosphere band |
+| `particles` | `"leaves"` or `{ "type": "embers", "count": 48, "opacity": 0.8 }` | Six pure-`t` deterministic Canvas presets: `leaves`, `snow`, `embers`, `rain`, `locusts`, `dust` |
+| `inserts` | `[{ "start": 3.5, "end": 8.5, "src": "../assets/img/ins_scroll.png", "mode": "card", "position": "right" }]` | `mode: "fullscreen"` (full-frame zoom close-up) or `mode: "card"` (framed inset picture-in-picture card) |
+| `flashes` | `[{ "at": 14.2, "duration": 0.28, "color": "#d94b38", "peakOpacity": 0.55 }]` | Beat flash overlays on dramatic turns or impacts |
+
+See `examples/starter-ink-shadow/drama.json` for a complete multi-scene declarative example.
+
+---
+
+## 2. Optional Custom Scenes (`window.CUSTOM_SCENES[sceneId]`)
+
+Only write custom JavaScript in `stage/scenes.js` when a scene requires bespoke Canvas geometry, split screens, or interactive typography that goes beyond declarative `drama.json`.
+
+### Hard Rules for Custom Scenes
+- **Pure function of `t`**: Never use `Math.random()`, `setInterval`, CSS transitions, or `x += vx * dt`. Use `ColaStage.rnd(seed, i)`, `ColaStage.noise1(x, seed)`, and `ColaStage.kf(t, [...])`.
+- **Exact global key**: Always register on **`window.CUSTOM_SCENES[sceneId]`** matching `drama.json`'s `scene.id` verbatim.
 
 ```js
 (function () {
@@ -15,56 +35,26 @@ Rules:
   const C = window.ColaStage;
   window.CUSTOM_SCENES = window.CUSTOM_SCENES || {};
 
-  window.CUSTOM_SCENES["scene-1"] = {
+  window.CUSTOM_SCENES["scene-custom"] = {
     init(host) {
       host.innerHTML = `
-        <img id="s1-bg" class="layer-bg" src="../assets/img/bg_main.png" />
-        <div id="s1-hero" class="actor-anchor" style="left:960px;bottom:195px;z-index:20;">
-          <div style="position:absolute;left:50%;bottom:-14px;width:280px;height:40px;transform:translateX(-50%);
-            background:radial-gradient(ellipse at center, rgba(10,10,12,0.72) 0%, rgba(10,10,12,0) 72%);"></div>
-          <img class="actor-img" src="../assets/img/pose_hero.png" style="max-height:620px;position:relative;z-index:2;" />
-        </div>
+        <img id="sc-bg" class="layer-bg" src="../assets/img/bg_main.png" />
       `;
     },
     render(t, localT) {
-      const bg = document.getElementById("s1-bg");
-      const hero = document.getElementById("s1-hero");
-      const zoom = C.kf(localT, [[0, 1.03], [12, 1.1]]);
-      bg.style.transform = `scale(${zoom.toFixed(4)})`;
-      const bob = Math.sin(t * 2.2) * 4;
-      hero.style.transform = `translate3d(0, ${bob.toFixed(1)}px, 0)`;
+      const bg = document.getElementById("sc-bg");
+      if (bg) bg.style.transform = `scale(${C.kf(localT, [[0, 1.02], [10, 1.09]]).toFixed(4)})`;
     },
   };
 })();
 ```
 
-## Built-In Helpers (`window.ColaStage`)
+---
 
-| Helper | Signature | Purpose |
-| --- | --- | --- |
-| `kf` | `kf(t, [[t0, v0], [t1, v1], ...])` | Piecewise linear / eased keyframe interpolation |
-| `clamp` / `lerp` / `smoothstep` | standard math | Bounded ramps and smooth fades |
-| `rnd` | `rnd(seed, index)` | Deterministic `[0, 1)` PRNG for particles, rain, snow, embers |
-| `noise1` | `noise1(x, seed)` | Smooth 1D value noise for lamp flicker, wind sway, camera drift |
-| `shake` | `shake(t, impactT, duration, amp)` | Decaying `[dx, dy]` screen shake on thunder, slams, or punchlines |
-| `computeWalkCycle` | `computeWalkCycle(t, speed, amp)` | Paper-puppet stride bob & slight sway |
-| `computePoseSwap` | `computePoseSwap(t, swapT, dur)` | Elastic anticipation & settle when swapping cutout poses |
+## 3. Built-In Pre-Render Visual Guards (`scripts/render_video.py`)
 
-## Visual QA & Built-In Anti-Black-Frame Guard
-
-`scripts/render_video.py` automatically runs `verify_stage_nonblank()` before encoding:
-1. Checks that active scene hosts actually contain mounted DOM children (catching misspelled `CUSTOM_SCENES[sceneId]` immediately instead of burning a full render).
-2. Measures mean brightness and pixel variance across the main stage band (top 72%, excluding subtitles) at 25%, 50%, and 78% of the timeline. If frames look blank/unmounted, rendering aborts immediately with diagnostic JSON.
-
-Always run both checks before final rendering:
-```bash
-python3 scripts/render_video.py --project my-drama --snapshot-at 0,5,20,40 --snapshot-dir my-drama/review
-python3 scripts/render_video.py --project my-drama --check-determinism 0.2,10,25,40
-```
-
-## Layout & Polish Rules
-
-- **Ground every puppet**: Place a soft radial ground shadow ellipse under every standing character's feet so cutouts never look like floating stickers.
-- **Keep subtitles crisp (1–2 lines)**: Split long narrator paragraphs in `tools/timing.json` into natural sentence beats so subtitles never crowd the bottom edge or cover faces.
-- **Safe margins**: Keep caption bar at `bottom: 54px` (`left/right: 110px`), and keep banners/slips/cards inside `top >= 110px` and `bottom >= 230px`.
-- **Frame 0 cover**: Put a subtle dark radial scrim behind cover typography so white titles read effortlessly over high-contrast artwork.
+Before encoding any MP4, `render_video.py` automatically runs `verify_stage_nonblank()` across multiple timeline checkpoints:
+1. **DOM mount guard**: Confirms active `#scenes-root .scene-host` actually has mounted children (immediately catches misspelled `CUSTOM_SCENES` IDs).
+2. **Broken image guard**: Checks every `<img>` with a non-empty `src` has `complete && naturalWidth > 0` (immediately catches typos in relative asset paths).
+3. **Blank frame guard**: Measures brightness and pixel variance across the main stage band (top 72%) so black/empty renders abort in seconds instead of wasting minutes.
+4. **Caption line guard**: Warns if any sampled subtitle exceeds 2 lines (use `--max-caption-chars 22` in `align_audio.py` or `mix_audio.py` to auto-split).

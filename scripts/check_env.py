@@ -107,9 +107,15 @@ def run_check() -> dict:
     }
     fonts = check_cjk_fonts()
     all_required_ok = all(item["ok"] for item in required.values())
+    recommended_route = (
+        "route_1_listenhub_seedaudio_api"
+        if (all_required_ok and bool(api_key))
+        else ("route_2_host_builtin_or_byo_media" if all_required_ok else "missing_local_deps")
+    )
     return {
         "ok": all_required_ok,
         "ready_for_listenhub_api": all_required_ok and bool(api_key),
+        "recommended_route": recommended_route,
         "platform": platform.platform(),
         "required": required,
         "listenhub": listenhub,
@@ -142,9 +148,9 @@ def main() -> int:
             print(f"  {mark:7s} {k:15s} - {v['detail']}")
         print(f"\n[CJK Fonts] {', '.join(report['cjk_fonts']) if report['cjk_fonts'] else 'none detected'}")
         if report["ready_for_listenhub_api"]:
-            status = "READY (Local render + ListenHub SeedAudio 1.5 API)"
+            status = "READY — Route 1 (ListenHub SeedAudio 1.5 API + Seedream 5.5 + Local Render)"
         elif report["ok"]:
-            status = "LOCAL READY (set LISTENHUB_API_KEY to enable SeedAudio 1.5 API calls)"
+            status = "LOCAL READY — Route 2 (use host built-in TTS/music/image tools or BYO media, or export LISTENHUB_API_KEY for SeedAudio 1.5)"
         else:
             status = "MISSING REQUIRED LOCAL DEPENDENCIES"
         print(f"\nOverall: {status}")

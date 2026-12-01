@@ -1,0 +1,53 @@
+{
+  "style": "ink-shadow",
+  "items": [
+    {
+      "name": "cover",
+      "src": "../raw/cover.png",
+      "ops": [
+        { "op": "grade", "contrast": 1.04, "saturation": 1.02 }
+      ]
+    },
+    {
+      "name": "bg_village",
+      "src": "../raw/bg-village.png",
+      "ops": [
+        { "op": "grade", "contrast": 1.04, "saturation": 0.98 }
+      ]
+    },
+    {
+      "name": "bg_temple",
+      "src": "../raw/bg-temple.png",
+      "ops": [
+        { "op": "grade", "contrast": 1.06, "saturation": 1.02 }
+      ]
+    },
+    {
+      "name": "ins_scroll",
+      "src": "../raw/ins-scroll.png",
+      "ops": [
+        { "op": "grade", "contrast": 1.05, "saturation": 1.02 }
+      ]
+    },
+    {
+      "name": "pose_stand",
+      "src": "../raw/pose-stand.png",
+      "ops": [
+        { "op": "unwhite", "threshold": 32, "feather": 12, "remove_holes": true },
+        { "op": "trim", "pad": 6 },
+        { "op": "puppet" },
+        { "op": "trim", "pad": 4 }
+      ]
+    },
+    {
+      "name": "pose_resolve",
+      "src": "../raw/pose-resolve.png",
+      "ops": [
+        { "op": "unwhite", "threshold": 32, "feather": 12, "remove_holes": true },
+        { "op": "trim", "pad": 6 },
+        { "op": "puppet" },
+        { "op": "trim", "pad": 4 }
+      ]
+    }
+  ]
+}

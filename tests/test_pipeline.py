@@ -411,7 +411,7 @@ class TestListenHubAudioDrama(unittest.TestCase):
                     crf=24,
                     check_visual_guard=True,
                 )
-            self.assertIn("Visual non-blank guard FAILED", str(ctx.exception))
+            self.assertIn("Visual pre-render guard FAILED", str(ctx.exception))
             self.assertIn("CUSTOM_SCENES", str(ctx.exception))
             self.assertFalse(out_mp4.exists())
 
@@ -503,6 +503,156 @@ class TestListenHubAudioDrama(unittest.TestCase):
             )
             codec_types = {s["codec_type"] for s in probe["streams"]}
             self.assertEqual(codec_types, {"video", "audio"})
+
+    def test_10_auto_split_long_captions(self) -> None:
+        """Long narration lines auto-split cleanly at punctuation into <=24-char timed captions."""
+        lines = [
+            {
+                "id": "line-000",
+                "role": "旁白",
+                "direction": "苍凉",
+                "text": "可乱世哪会管你叫什么。至正四年，淮西大旱，蝗虫遮天蔽日，短短半月，爹娘大哥相继离去。",
+                "start": 10.0,
+                "end": 20.0,
+                "confidence": "exact",
+            }
+        ]
+        split = script_builder.split_long_lines(lines, max_chars=22)
+        self.assertGreaterEqual(len(split), 2)
+        self.assertTrue(all(len(x["text"]) <= 22 for x in split))
+        self.assertEqual("".join(x["text"] for x in split), lines[0]["text"])
+        self.assertAlmostEqual(split[0]["start"], 10.0, places=2)
+        self.assertAlmostEqual(split[-1]["end"], 20.0, places=2)
+        for prev, cur in zip(split, split[1:]):
+            self.assertAlmostEqual(prev["end"], cur["start"], places=2)
+
+    def test_11_starter_example_valid(self) -> None:
+        """Bundled starter-ink-shadow example passes verbatim check and SeedAudio 1.5 lint."""
+        ex = SKILL_ROOT / "examples" / "starter-ink-shadow"
+        src = (ex / "source.txt").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as td:
+            res = script_builder.fill_templates(src, [ex / "prompts" / "part1.tpl.txt"], Path(td))
+            ok, msg = script_builder.verify_verbatim(src, [Path(res[0]["output"])])
+            self.assertTrue(ok, msg)
+        sa_prompt = (ex / "prompts" / "seedaudio-part1.txt").read_text(encoding="utf-8")
+        lint = script_builder.lint_seedaudio_prompt(sa_prompt)
+        self.assertTrue(lint["ok"], f"Starter SeedAudio prompt lint failed: {lint}")
+
+    def test_12_broken_image_guard(self) -> None:
+        """Pre-render visual guard rejects scenes referencing missing image paths."""
+        with tempfile.TemporaryDirectory() as td:
+            proj = Path(td) / "broken-img-proj"
+            init_project.init_project(
+                proj, title="Broken Img Test", subtitle="", style_key="ink-shadow", audio_path=None, script_path=None
+            )
+            drama = json.loads((proj / "drama.json").read_text(encoding="utf-8"))
+            drama["duration"] = 2.0
+            drama["coverImage"] = ""
+            drama["scenes"] = [
+                {
+                    "id": "scene-01",
+                    "start": 0.0,
+                    "end": 2.0,
+                    "background": "../assets/img/does-not-exist.png",
+                }
+            ]
+            (proj / "drama.json").write_text(json.dumps(drama, ensure_ascii=False, indent=2), encoding="utf-8")
+            init_project.sync_project(proj)
+
+            with self.assertRaises(RuntimeError) as ctx:
+                render_video.render_mp4(
+                    project_root=proj,
+                    stage_rel="stage/index.html",
+                    audio_path=None,
+                    output_path=proj / "fail.mp4",
+                    duration=2.0,
+                    fps=10,
+                    width=640,
+                    height=360,
+                    query="export=1",
+                    fade_out=0.0,
+                    crf=24,
+                    check_visual_guard=True,
+                )
+            self.assertIn("broken_imgs", str(ctx.exception))
+            self.assertIn("does-not-exist.png", str(ctx.exception))
+
+    def test_13_declarative_cinema_engine_zero_js(self) -> None:
+        """Zero-JS declarative drama.json (camera shakes, 2 actors + ground shadows, leaves, card insert, flash) passes determinism & renders."""
+        with tempfile.TemporaryDirectory() as td:
+            proj = Path(td) / "declarative-v2"
+            init_project.init_project(
+                proj, title="零JS声明式电影测试", subtitle="v2.0", style_key="ink-shadow", audio_path=None, script_path=None
+            )
+            img_dir = proj / "assets" / "img"
+            bg = Image.new("RGB", (960, 540), (74, 58, 44))
+            ImageDraw.Draw(bg).ellipse([240, 90, 720, 440], fill=(165, 118, 76))
+            bg.save(img_dir / "bg.png")
+
+            actor = Image.new("RGBA", (220, 420), (0, 0, 0, 0))
+            ImageDraw.Draw(actor).rectangle([40, 20, 180, 400], fill=(42, 34, 30, 255), outline=(240, 232, 212, 255), width=4)
+            actor.save(img_dir / "hero.png")
+
+            card = Image.new("RGB", (480, 320), (225, 210, 182))
+            ImageDraw.Draw(card).rectangle([20, 20, 460, 300], outline=(140, 62, 42), width=6)
+            card.save(img_dir / "card.png")
+
+            # Do NOT touch stage/scenes.js — purely declarative drama.json!
+            drama = json.loads((proj / "drama.json").read_text(encoding="utf-8"))
+            drama["duration"] = 2.0
+            drama["coverImage"] = "../assets/img/bg.png"
+            drama["scenes"] = [
+                {
+                    "id": "scene-01",
+                    "start": 0.0,
+                    "end": 2.0,
+                    "background": "../assets/img/bg.png",
+                    "camera": {
+                        "mode": "push-in",
+                        "shakes": [{"at": 0.9, "duration": 0.4, "amp": 14}],
+                    },
+                    "mist": True,
+                    "particles": {"type": "leaves", "count": 20, "opacity": 0.8},
+                    "actors": [
+                        {"id": "a1", "slot": "left", "src": "../assets/img/hero.png", "motion": "breathe", "groundShadow": True},
+                        {"id": "a2", "slot": "right", "src": "../assets/img/hero.png", "motion": "walk", "flipX": True, "groundShadow": True},
+                    ],
+                    "inserts": [
+                        {"start": 0.4, "end": 1.3, "src": "../assets/img/card.png", "mode": "card", "position": "center"}
+                    ],
+                    "flashes": [{"at": 0.9, "duration": 0.25, "color": "#d94b38", "peakOpacity": 0.45}],
+                }
+            ]
+            (proj / "drama.json").write_text(json.dumps(drama, ensure_ascii=False, indent=2), encoding="utf-8")
+            init_project.sync_project(proj)
+
+            det = render_video.check_determinism(
+                project_root=proj,
+                stage_rel="stage/index.html",
+                times=[0.3, 1.0, 1.7],
+                width=640,
+                height=360,
+                query="export=1",
+            )
+            self.assertTrue(det["ok"], f"Declarative v2 determinism failed: {det}")
+
+            out_mp4 = proj / "declarative-v2.mp4"
+            res = render_video.render_mp4(
+                project_root=proj,
+                stage_rel="stage/index.html",
+                audio_path=None,
+                output_path=out_mp4,
+                duration=2.0,
+                fps=10,
+                width=640,
+                height=360,
+                query="export=1",
+                fade_out=0.0,
+                crf=24,
+                check_visual_guard=True,
+            )
+            self.assertTrue(out_mp4.exists())
+            self.assertEqual(res["frames"], 20)
 
 
 if __name__ == "__main__":

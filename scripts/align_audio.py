@@ -24,7 +24,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from script_builder import normalize_ws, parse_script_text  # noqa: E402
+from script_builder import normalize_ws, parse_script_text, split_long_lines  # noqa: E402
 
 
 def probe_duration(audio_path: Path) -> float:
@@ -461,6 +461,12 @@ def main() -> int:
     parser.add_argument("--whisper-json", type=Path, default=None, help="Pre-existing whisper JSON tokens")
     parser.add_argument("--envelope-around", type=float, default=None, help="Inspect RMS strip around SEC and exit")
     parser.add_argument("--window", type=float, default=4.0, help="Half-window seconds for --envelope-around")
+    parser.add_argument(
+        "--max-caption-chars",
+        type=int,
+        default=24,
+        help="Auto-split long lines into crisp 1-2 line captions (default: 24; 0 to disable)",
+    )
     args = parser.parse_args()
 
     db_frames, duration = compute_rms_envelope(args.audio)
@@ -503,10 +509,12 @@ def main() -> int:
         drama_cfg = json.loads(args.drama.read_text(encoding="utf-8"))
         anchors = resolve_anchors(drama_cfg.get("anchors", []), aligned_lines)
 
+    caption_lines = split_long_lines(aligned_lines, max_chars=args.max_caption_chars)
+
     timing = {
         "duration": duration,
         "source": source_mode,
-        "lines": aligned_lines,
+        "lines": caption_lines,
         "cues": cues,
         "cards": cards,
         "anchors": anchors,

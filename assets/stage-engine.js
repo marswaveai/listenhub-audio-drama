@@ -501,31 +501,162 @@
       return entry;
     }
 
+    _renderParticles(canvas, t, cfg) {
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const spec = typeof cfg === "string" ? { type: cfg } : (cfg || {});
+      const type = spec.type || "dust";
+      const seed = spec.seed ?? 707;
+      const defaultCounts = { leaves: 26, snow: 70, embers: 45, rain: 110, locusts: 65, dust: 40 };
+      const count = Math.max(1, Math.min(240, spec.count ?? defaultCounts[type] ?? 40));
+      const baseOpacity = spec.opacity ?? 0.78;
+
+      ctx.save();
+      for (let i = 0; i < count; i++) {
+        const r0 = rnd(seed, i * 5 + 1);
+        const r1 = rnd(seed, i * 5 + 2);
+        const r2 = rnd(seed, i * 5 + 3);
+        const r3 = rnd(seed, i * 5 + 4);
+        const r4 = rnd(seed, i * 5 + 5);
+
+        if (type === "leaves") {
+          const vx = -110 - r2 * 130;
+          const vy = 45 + r3 * 65;
+          const x = ((r0 * w + t * vx) % (w + 160) + (w + 160)) % (w + 160) - 80;
+          const y = ((r1 * h + t * vy + Math.sin(t * (1.4 + r4) + r0 * 6) * 28) % (h + 120) + (h + 120)) % (h + 120) - 60;
+          const rot = t * (1.2 + r4 * 1.8) + r0 * Math.PI * 2;
+          const sz = 10 + r2 * 14;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(rot);
+          ctx.fillStyle = spec.color || (r3 > 0.5 ? "rgba(182, 92, 46, 0.85)" : "rgba(138, 68, 36, 0.82)");
+          ctx.globalAlpha = baseOpacity * (0.55 + r4 * 0.45);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, sz, sz * 0.42, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (type === "snow") {
+          const vy = 55 + r2 * 85;
+          const vx = -20 + (r3 - 0.5) * 45;
+          const x = ((r0 * w + t * vx + Math.sin(t * 1.3 + r1 * 8) * 24) % (w + 60) + (w + 60)) % (w + 60) - 30;
+          const y = ((r1 * h + t * vy) % (h + 60) + (h + 60)) % (h + 60) - 30;
+          const rad = 2 + r4 * 4.5;
+          ctx.fillStyle = spec.color || "rgba(244, 246, 250, 0.9)";
+          ctx.globalAlpha = baseOpacity * (0.4 + r2 * 0.6);
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (type === "embers") {
+          const vy = -(55 + r2 * 110);
+          const vx = (r3 - 0.5) * 65;
+          const x = ((r0 * w + t * vx + Math.sin(t * 2.4 + r1 * 10) * 32) % (w + 80) + (w + 80)) % (w + 80) - 40;
+          const y = ((r1 * h + t * vy) % (h + 80) + (h + 80)) % (h + 80) - 40;
+          const flicker = 0.45 + 0.55 * Math.abs(Math.sin(t * (4 + r4 * 5) + r0 * 9));
+          const rad = 2 + r4 * 4;
+          ctx.fillStyle = spec.color || (r3 > 0.45 ? "rgba(245, 138, 56, 0.95)" : "rgba(255, 206, 108, 0.95)");
+          ctx.globalAlpha = baseOpacity * flicker;
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (type === "rain") {
+          const vx = -140 - r2 * 60;
+          const vy = 980 + r3 * 420;
+          const x = ((r0 * w + t * vx) % (w + 120) + (w + 120)) % (w + 120) - 60;
+          const y = ((r1 * h + t * vy) % (h + 120) + (h + 120)) % (h + 120) - 60;
+          const len = 22 + r4 * 32;
+          ctx.strokeStyle = spec.color || "rgba(216, 228, 242, 0.52)";
+          ctx.lineWidth = 1.2 + r2 * 1.1;
+          ctx.globalAlpha = baseOpacity * (0.4 + r3 * 0.5);
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x - len * 0.16, y + len);
+          ctx.stroke();
+        } else if (type === "locusts") {
+          const vx = -260 - r2 * 240;
+          const vy = -25 + (r3 - 0.5) * 90;
+          const x = ((r0 * w + t * vx) % (w + 160) + (w + 160)) % (w + 160) - 80;
+          const y = ((r1 * (h * 0.72) + t * vy + Math.sin(t * (6 + r4 * 6) + r0 * 12) * 18) % (h * 0.78) + (h * 0.78)) % (h * 0.78);
+          const sz = 6 + r2 * 9;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(-0.18 + Math.sin(t * 14 + r1 * 8) * 0.14);
+          ctx.fillStyle = spec.color || "rgba(28, 22, 18, 0.85)";
+          ctx.globalAlpha = baseOpacity * (0.55 + r4 * 0.4);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, sz, sz * 0.34, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          const vx = 14 + (r2 - 0.5) * 26;
+          const vy = -10 + (r3 - 0.5) * 18;
+          const x = ((r0 * w + t * vx) % w + w) % w;
+          const y = ((r1 * h + t * vy) % h + h) % h;
+          const rad = 1.5 + r4 * 3;
+          ctx.fillStyle = spec.color || "rgba(244, 232, 206, 0.55)";
+          ctx.globalAlpha = baseOpacity * (0.3 + 0.5 * Math.abs(Math.sin(t * 1.4 + r0 * 10)));
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
     /**
-     * Built-in default scene renderer when a scene uses declarative drama.json config
-     * (backgrounds, parallax layers, character poses, inserts, fog/vignette).
+     * Built-in cinema-grade declarative scene renderer for drama.json.
+     * Supports camera moves/shakes, multi-actor slots with automatic ground shadows & pose swaps,
+     * 6 deterministic particle presets, fullscreen/card inserts, and beat flashes — zero custom JS needed.
      */
     registerDeclarativeScene(sceneDef) {
+      const SLOT_X = { left: 520, center: 960, right: 1400 };
+      let rigEl = null;
       let mistCanvas = null;
       let mistEl = null;
+      let particleCanvas = null;
       let bgEl = null;
       let midEls = [];
-      let actorImg = null;
-      let actorBox = null;
+      let actorItems = [];
       let insertWrap = null;
       let insertImg = null;
+      let flashEl = null;
       let vignetteEl = null;
+
+      // Normalize single-actor legacy schema (sceneDef.actor / sceneDef.poses) into actors[]
+      const actorSpecs = Array.isArray(sceneDef.actors) && sceneDef.actors.length
+        ? sceneDef.actors
+        : (sceneDef.actor || (sceneDef.poses && sceneDef.poses.length))
+          ? [{
+              id: "main-actor",
+              x: sceneDef.actorX ?? 960,
+              bottom: sceneDef.actorBottom ?? 168,
+              maxHeight: sceneDef.actorMaxHeight ?? 640,
+              src: sceneDef.actor || "",
+              poses: sceneDef.poses || [],
+              walkRate: sceneDef.walkRate || 0,
+              motion: sceneDef.walkRate ? "walk" : "breathe",
+              groundShadow: sceneDef.groundShadow !== false,
+            }]
+          : [];
 
       return this.registerScene(sceneDef, {
         init: (host, ctx) => {
           host.innerHTML = "";
           host.style.background = sceneDef.bgColor || "var(--stage-bg)";
 
+          rigEl = document.createElement("div");
+          rigEl.className = "camera-rig";
+          rigEl.style.cssText = "position:absolute;inset:0;transform-origin:center center;";
+          host.appendChild(rigEl);
+
           if (sceneDef.background) {
             bgEl = document.createElement("img");
             bgEl.className = "layer-bg";
             bgEl.src = sceneDef.background;
-            host.appendChild(bgEl);
+            rigEl.appendChild(bgEl);
           }
 
           midEls = (sceneDef.layers || []).map((layer) => {
@@ -533,55 +664,137 @@
             img.className = "layer-mid";
             img.src = layer.src;
             img.style.zIndex = String(layer.z ?? 5);
-            host.appendChild(img);
+            rigEl.appendChild(img);
             return { el: img, cfg: layer };
           });
 
-          if (sceneDef.actor || (sceneDef.poses && sceneDef.poses.length)) {
-            actorBox = document.createElement("div");
-            actorBox.className = "actor-anchor";
-            actorBox.style.left = `${sceneDef.actorX ?? 960}px`;
-            actorBox.style.bottom = `${sceneDef.actorBottom ?? 150}px`;
-            actorImg = document.createElement("img");
-            actorImg.className = "actor-img";
-            actorImg.src = sceneDef.actor || sceneDef.poses[0].src;
-            actorBox.appendChild(actorImg);
-            host.appendChild(actorBox);
-          }
+          actorItems = actorSpecs.map((spec, idx) => {
+            const box = document.createElement("div");
+            box.className = "actor-anchor";
+            const px = spec.x ?? (SLOT_X[spec.slot] ?? 960);
+            const bottom = spec.bottom ?? 168;
+            box.style.left = `${px}px`;
+            box.style.bottom = `${bottom}px`;
+            box.style.zIndex = String(spec.z ?? (20 + idx));
+
+            // Automatic soft ground shadow so cutouts never float like stickers
+            let shadowEl = null;
+            if (spec.groundShadow !== false) {
+              shadowEl = document.createElement("div");
+              shadowEl.className = "actor-ground-shadow";
+              const sw = spec.shadowWidth ?? 270;
+              shadowEl.style.cssText =
+                `position:absolute;left:50%;bottom:-12px;width:${sw}px;height:38px;` +
+                "transform:translateX(-50%);pointer-events:none;z-index:1;" +
+                "background:radial-gradient(ellipse at center, rgba(8,8,10,0.72) 0%, rgba(8,8,10,0) 72%);";
+              box.appendChild(shadowEl);
+            }
+
+            const img = document.createElement("img");
+            img.className = "actor-img";
+            img.style.position = "relative";
+            img.style.zIndex = "2";
+            img.style.maxHeight = `${spec.maxHeight ?? 620}px`;
+            const initialSrc = spec.src || (spec.poses && spec.poses[0] && spec.poses[0].src) || "";
+            if (initialSrc) img.src = initialSrc;
+            box.appendChild(img);
+            rigEl.appendChild(box);
+            return { box, img, shadowEl, spec, idx };
+          });
 
           if (sceneDef.mist) {
             mistEl = document.createElement("div");
             mistEl.className = "layer-mist";
+            mistEl.style.zIndex = "32";
             mistCanvas = document.createElement("canvas");
             paintMistCanvas(mistCanvas, sceneDef.mistSeed || 101, {
               color: sceneDef.mistColor || "220, 214, 198",
               alpha: sceneDef.mistAlpha ?? 0.14,
             });
             mistEl.appendChild(mistCanvas);
-            host.appendChild(mistEl);
+            rigEl.appendChild(mistEl);
+          }
+
+          if (sceneDef.particles) {
+            particleCanvas = document.createElement("canvas");
+            particleCanvas.width = 1920;
+            particleCanvas.height = 1080;
+            particleCanvas.style.cssText = "position:absolute;inset:0;width:1920px;height:1080px;pointer-events:none;z-index:35;";
+            rigEl.appendChild(particleCanvas);
           }
 
           if (sceneDef.inserts && sceneDef.inserts.length) {
             insertWrap = document.createElement("div");
             insertWrap.className = "insert-overlay";
+            insertWrap.style.zIndex = "42";
             insertImg = document.createElement("img");
             insertImg.className = "insert-img";
             insertWrap.appendChild(insertImg);
-            host.appendChild(insertWrap);
+            rigEl.appendChild(insertWrap);
+          }
+
+          if (sceneDef.flashes && sceneDef.flashes.length) {
+            flashEl = document.createElement("div");
+            flashEl.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:48;opacity:0;";
+            host.appendChild(flashEl);
           }
 
           vignetteEl = document.createElement("div");
           vignetteEl.className = "layer-vignette";
+          vignetteEl.style.zIndex = "45";
           host.appendChild(vignetteEl);
         },
         render: (t, localT, host) => {
           const dur = Math.max(0.1, sceneDef.end - sceneDef.start);
           const u = clamp(localT / dur, 0, 1);
 
+          // Camera rig shakes (apply cleanly to entire scene rig)
+          const cam = sceneDef.camera || {};
+          let shakeX = 0;
+          let shakeY = 0;
+          const shakes = cam.shakes || sceneDef.shakes || [];
+          for (let i = 0; i < shakes.length; i++) {
+            const sh = shakes[i];
+            const shDur = sh.duration ?? 0.5;
+            if (t >= sh.at && t <= sh.at + shDur) {
+              const decay = 4.5 / Math.max(0.15, shDur);
+              const off = shake(t, sh.at, sh.amp ?? 14, decay, 900 + i * 17);
+              shakeX += off.x;
+              shakeY += off.y;
+            }
+          }
+          if (rigEl) {
+            rigEl.style.transform = (shakeX || shakeY)
+              ? `translate3d(${shakeX.toFixed(2)}px, ${shakeY.toFixed(2)}px, 0)`
+              : "none";
+          }
+
+          // Background camera presets
           if (bgEl) {
-            const zoom = lerp(sceneDef.zoomStart ?? 1.0, sceneDef.zoomEnd ?? 1.07, u);
-            const panX = lerp(sceneDef.panStartX ?? 0, sceneDef.panEndX ?? -28, u);
-            bgEl.style.transform = `translate3d(${panX.toFixed(2)}px, 0, 0) scale(${zoom.toFixed(4)})`;
+            const mode = cam.mode || "push-in";
+            let z0 = cam.fromScale ?? sceneDef.zoomStart;
+            let z1 = cam.toScale ?? sceneDef.zoomEnd;
+            let px0 = cam.panStartX ?? sceneDef.panStartX;
+            let px1 = cam.panEndX ?? sceneDef.panEndX;
+            let py0 = cam.panStartY ?? 0;
+            let py1 = cam.panEndY ?? 0;
+
+            if (mode === "pull-out") {
+              z0 = z0 ?? 1.1; z1 = z1 ?? 1.02; px0 = px0 ?? 0; px1 = px1 ?? 0;
+            } else if (mode === "pan-left") {
+              z0 = z0 ?? 1.08; z1 = z1 ?? 1.08; px0 = px0 ?? 36; px1 = px1 ?? -36;
+            } else if (mode === "pan-right") {
+              z0 = z0 ?? 1.08; z1 = z1 ?? 1.08; px0 = px0 ?? -36; px1 = px1 ?? 36;
+            } else if (mode === "static") {
+              z0 = z0 ?? 1.02; z1 = z1 ?? 1.02; px0 = px0 ?? 0; px1 = px1 ?? 0;
+            } else {
+              // push-in / ken-burns default
+              z0 = z0 ?? 1.01; z1 = z1 ?? 1.08; px0 = px0 ?? 0; px1 = px1 ?? -24;
+            }
+            const zoom = lerp(z0, z1, u);
+            const panX = lerp(px0, px1, u);
+            const panY = lerp(py0, py1, u);
+            bgEl.style.transform = `translate3d(${panX.toFixed(2)}px, ${panY.toFixed(2)}px, 0) scale(${zoom.toFixed(4)})`;
           }
 
           for (const item of midEls) {
@@ -592,25 +805,54 @@
             item.el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${sc})`;
           }
 
-          if (actorBox && actorImg) {
-            let activeSrc = sceneDef.actor || (sceneDef.poses && sceneDef.poses[0].src) || "";
+          // Multi-actor positioning, entry/exit fade, pose swaps, breathing/walk cycle
+          for (const item of actorItems) {
+            const { box, img, spec, idx } = item;
+            const aStart = spec.start ?? sceneDef.start;
+            const aEnd = spec.end ?? sceneDef.end;
+            const fadeDur = spec.fadeDur ?? 0.28;
+            if (t < aStart - 0.01 || t > aEnd + 0.01) {
+              box.style.opacity = "0";
+              continue;
+            }
+            const fIn = aStart > sceneDef.start ? smoothstep(aStart, aStart + fadeDur, t) : 1;
+            const fOut = aEnd < sceneDef.end ? (1 - smoothstep(aEnd - fadeDur, aEnd, t)) : 1;
+            box.style.opacity = String(clamp(Math.min(fIn, fOut), 0, 1));
+
+            let activeSrc = spec.src || (spec.poses && spec.poses[0] && spec.poses[0].src) || "";
+            let poseScale = spec.scale ?? 1.0;
             let swapTransform = { scaleX: 1, scaleY: 1, rot: 0 };
-            if (sceneDef.poses && sceneDef.poses.length) {
-              for (const p of sceneDef.poses) {
-                if (t >= p.at) {
+            if (spec.poses && spec.poses.length) {
+              for (const p of spec.poses) {
+                const pt = p.at ?? p.start ?? 0;
+                if (t >= pt) {
                   activeSrc = p.src;
-                  swapTransform = computePoseSwap(t, p.at);
+                  if (p.scale != null) poseScale = p.scale;
+                  swapTransform = computePoseSwap(t, pt);
                 }
               }
             }
-            if (actorImg.getAttribute("src") !== activeSrc && activeSrc) {
-              actorImg.setAttribute("src", activeSrc);
+            if (activeSrc && img.getAttribute("src") !== activeSrc) {
+              img.setAttribute("src", activeSrc);
             }
-            const walk = sceneDef.walkRate
-              ? computeWalkCycle(localT, [[0, sceneDef.walkRate]], { bobAmp: 10, rockDeg: 2.0 })
-              : { y: Math.sin(localT * 1.6) * 3, rot: Math.sin(localT * 0.9) * 0.6 };
-            const rot = walk.rot + swapTransform.rot;
-            actorBox.style.transform = `translate3d(-50%, ${walk.y.toFixed(2)}px, 0) scale(${swapTransform.scaleX.toFixed(4)}, ${swapTransform.scaleY.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
+
+            const motion = spec.motion || (spec.walkRate ? "walk" : "breathe");
+            let dy = 0;
+            let drot = 0;
+            if (motion === "walk") {
+              const walk = computeWalkCycle(localT + idx * 0.4, [[0, spec.walkRate || 1.6]], { bobAmp: 10, rockDeg: 2.0 });
+              dy = walk.y;
+              drot = walk.rot;
+            } else if (motion === "breathe") {
+              dy = Math.sin(localT * 1.7 + idx * 1.3) * 3.5;
+              drot = Math.sin(localT * 0.95 + idx * 1.1) * 0.55;
+            }
+
+            const flip = spec.flipX ? -1 : 1;
+            const sx = flip * poseScale * swapTransform.scaleX;
+            const sy = poseScale * swapTransform.scaleY;
+            const rot = drot + swapTransform.rot;
+            box.style.transform = `translate3d(-50%, ${dy.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
           }
 
           if (mistEl) {
@@ -618,6 +860,10 @@
             const mistOpacity = sceneDef.mistOpacity ?? 0.65;
             mistEl.style.opacity = String(mistOpacity);
             mistEl.style.transform = `translate3d(${mx.toFixed(2)}px, 0, 0)`;
+          }
+
+          if (particleCanvas && sceneDef.particles) {
+            this._renderParticles(particleCanvas, t, sceneDef.particles);
           }
 
           if (insertWrap && insertImg && sceneDef.inserts) {
@@ -630,17 +876,61 @@
             }
             if (activeInsert) {
               const iu = invLerp(activeInsert.start, activeInsert.end, t);
-              const fadeIn = smoothstep(activeInsert.start, activeInsert.start + 0.22, t);
-              const fadeOut = 1 - smoothstep(activeInsert.end - 0.22, activeInsert.end, t);
+              const fadeIn = smoothstep(activeInsert.start, activeInsert.start + 0.24, t);
+              const fadeOut = 1 - smoothstep(activeInsert.end - 0.24, activeInsert.end, t);
               insertWrap.style.opacity = String(Math.min(fadeIn, fadeOut));
               if (insertImg.getAttribute("src") !== activeInsert.src) {
                 insertImg.setAttribute("src", activeInsert.src);
               }
-              const iz = lerp(1.02, 1.09, iu);
-              insertImg.style.transform = `scale(${iz.toFixed(4)})`;
+              const iz = lerp(activeInsert.zoomStart ?? 1.02, activeInsert.zoomEnd ?? 1.09, iu);
+              if (activeInsert.mode === "card") {
+                insertWrap.style.background = "rgba(10, 9, 8, 0.42)";
+                insertWrap.style.display = "flex";
+                insertWrap.style.alignItems = "center";
+                insertWrap.style.justifyContent = activeInsert.position === "left" ? "flex-start"
+                  : activeInsert.position === "right" ? "flex-end" : "center";
+                insertWrap.style.padding = "0 120px 110px 120px";
+                insertImg.style.width = "auto";
+                insertImg.style.height = "auto";
+                insertImg.style.maxWidth = "980px";
+                insertImg.style.maxHeight = "600px";
+                insertImg.style.borderRadius = "10px";
+                insertImg.style.border = "2px solid rgba(226, 200, 152, 0.45)";
+                insertImg.style.boxShadow = "0 24px 64px rgba(0, 0, 0, 0.72)";
+                insertImg.style.transform = `scale(${iz.toFixed(4)})`;
+              } else {
+                insertWrap.style.background = "transparent";
+                insertWrap.style.padding = "0";
+                insertImg.style.width = "100%";
+                insertImg.style.height = "100%";
+                insertImg.style.maxWidth = "none";
+                insertImg.style.maxHeight = "none";
+                insertImg.style.borderRadius = "0";
+                insertImg.style.border = "none";
+                insertImg.style.boxShadow = "none";
+                insertImg.style.transform = `scale(${iz.toFixed(4)})`;
+              }
             } else {
               insertWrap.style.opacity = "0";
             }
+          }
+
+          if (flashEl && sceneDef.flashes) {
+            let maxAlpha = 0;
+            let color = "#ffffff";
+            for (const fl of sceneDef.flashes) {
+              const fd = fl.duration ?? 0.28;
+              const dt = t - fl.at;
+              if (dt >= 0 && dt <= fd) {
+                const a = (1 - dt / fd) * (fl.peakOpacity ?? 0.65);
+                if (a > maxAlpha) {
+                  maxAlpha = a;
+                  color = fl.color || "#ffffff";
+                }
+              }
+            }
+            flashEl.style.background = color;
+            flashEl.style.opacity = maxAlpha.toFixed(3);
           }
 
           if (vignetteEl) {

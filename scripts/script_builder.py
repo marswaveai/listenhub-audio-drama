@@ -334,6 +334,75 @@ def export_seedaudio_text(parsed: dict, max_chars: int = 1400) -> dict:
     return {"prompt": prompt_text, "lint": lint}
 
 
+def _split_sentence_chunks(text: str, max_chars: int = 24) -> list[str]:
+    """Split a long caption line into natural punctuation-aligned chunks <= max_chars."""
+    s = (text or "").strip()
+    if not s or max_chars <= 0:
+        return [s] if s else []
+    # Treat mostly-Latin lines with a wider character budget (~2.6x CJK width)
+    cjk_count = len(re.findall(r"[\u4e00-\u9fff]", s))
+    eff_limit = max_chars if cjk_count >= max(3, len(s) * 0.25) else int(max_chars * 2.6)
+    if len(s) <= eff_limit:
+        return [s]
+
+    # Step 1: split on strong sentence breaks first, keeping trailing punctuation
+    parts = [p.strip() for p in re.split(r"(?<=[。！？!?；;])", s) if p.strip()]
+    # Step 2: refine any piece still exceeding eff_limit on commas/pauses
+    refined: list[str] = []
+    for part in parts:
+        if len(part) <= eff_limit:
+            refined.append(part)
+            continue
+        sub = [p.strip() for p in re.split(r"(?<=[，,、：:])", part) if p.strip()]
+        for piece in sub:
+            if len(piece) <= eff_limit:
+                refined.append(piece)
+            else:
+                # Hard wrap fallback if no punctuation exists
+                for i in range(0, len(piece), eff_limit):
+                    refined.append(piece[i : i + eff_limit])
+
+    # Step 3: greedily merge short adjacent pieces back up to eff_limit
+    merged: list[str] = []
+    for piece in refined:
+        if merged and len(merged[-1]) + len(piece) <= eff_limit:
+            joiner = " " if (re.search(r"[A-Za-z0-9]$", merged[-1]) and re.match(r"^[A-Za-z0-9]", piece)) else ""
+            merged[-1] = merged[-1] + joiner + piece
+        else:
+            merged.append(piece)
+    return merged
+
+
+def split_long_lines(timed_lines: list[dict], max_chars: int = 24) -> list[dict]:
+    """Split long timed subtitle entries proportionally by character length to prevent 3-line clutter."""
+    if max_chars <= 0:
+        return timed_lines
+    out: list[dict] = []
+    for ln in timed_lines:
+        chunks = _split_sentence_chunks(ln.get("text", ""), max_chars=max_chars)
+        if len(chunks) <= 1:
+            out.append(ln)
+            continue
+        start = float(ln["start"])
+        end = float(ln["end"])
+        span = max(0.15, end - start)
+        weights = [max(1, len(normalize_ws(c))) for c in chunks]
+        total_w = sum(weights)
+        acc = 0
+        for idx, (chunk, w) in enumerate(zip(chunks, weights)):
+            s = round(start + span * (acc / total_w), 3)
+            acc += w
+            e = round(start + span * (acc / total_w), 3)
+            sub_id = f"{ln.get('id', 'line')}{chr(ord('a') + idx)}" if idx < 26 else f"{ln.get('id', 'line')}_{idx}"
+            entry = dict(ln)
+            entry["id"] = sub_id
+            entry["text"] = chunk
+            entry["start"] = s
+            entry["end"] = max(round(s + 0.12, 3), e)
+            out.append(entry)
+    return out
+
+
 def export_listenhub_batches(parsed: dict, speaker_map: dict[str, str], max_chars_per_batch: int = 1200) -> dict:
     """Convert parsed lines into ListenHub multi-speaker TTS batches (fallback route)."""
     default_speaker = speaker_map.get("旁白") or next(iter(speaker_map.values()), "SPEAKER_ID_REQUIRED")

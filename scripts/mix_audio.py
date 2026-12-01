@@ -17,8 +17,12 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from script_builder import split_long_lines  # noqa: E402
 
 
 def probe_duration(path: Path) -> float:
@@ -283,6 +287,12 @@ def main() -> int:
     parser.add_argument("--plan", type=Path, required=True, help="Path to mix_plan.json")
     parser.add_argument("--output", type=Path, required=True, help="Master audio output (.m4a/.mp3/.wav)")
     parser.add_argument("--timing", type=Path, default=None, help="Optional path to write timing.json")
+    parser.add_argument(
+        "--max-caption-chars",
+        type=int,
+        default=24,
+        help="Auto-split long lines into crisp 1-2 line captions (default: 24; 0 to disable)",
+    )
     args = parser.parse_args()
 
     plan = json.loads(args.plan.read_text(encoding="utf-8"))
@@ -293,10 +303,12 @@ def main() -> int:
         voice_wav, timed_lines, total_dur = build_voice_track(plan, tmp_dir, base_dir)
         mix_with_bgm_and_sfx(voice_wav, total_dur, plan, tmp_dir, base_dir, args.output)
 
+    caption_lines = split_long_lines(timed_lines, max_chars=args.max_caption_chars)
+
     timing_obj = {
         "duration": total_dur,
         "source": "listenhub_mix",
-        "lines": timed_lines,
+        "lines": caption_lines,
         "cues": plan.get("cues", []),
         "cards": plan.get("cards", []),
         "anchors": plan.get("anchors", {}),
