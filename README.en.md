@@ -78,18 +78,27 @@ python3 scripts/listenhub_voice.py generate --text-file my-drama/prompts/seedaud
 python3 scripts/listenhub_voice.py transcribe my-drama/audio/master.mp3 --out my-drama/tools/transcript.json
 python3 scripts/align_audio.py --audio my-drama/audio/master.mp3 --script my-drama/prompts/part1.txt --listenhub-transcript my-drama/tools/transcript.json --output my-drama/tools/timing.json
 
-# 4. Prep cutouts, sync drama.json, preview live in a browser, then render 1080p30 MP4
+# 4. Prep cutouts, sync drama.json, audit placement, preview live, get a yes, then render
 python3 scripts/prep_assets.py my-drama/tools/prep.json --out-dir my-drama/assets/img
 python3 scripts/init_project.py sync my-drama
+
+# Scale comes from the plate: measure a door / bed / tent pole with a known real height
+python3 scripts/stage_audit.py measure --plate my-drama/assets/img/bg_room.png --landmark 640,300,880,1010 --object-height 2.1
+python3 scripts/stage_audit.py audit --project my-drama
 
 # Real-time preview: the whole film plays in a normal browser, so slow machines don't wait
 python3 scripts/preview_stage.py --project my-drama
 # Clean recording surface: no control bar, click / Space to play, arrow keys to step
 python3 scripts/preview_stage.py --project my-drama --hud off
 
+# Nothing renders until the user has watched it and said yes
+python3 scripts/preview_stage.py --project my-drama --approve
+
 python3 scripts/render_video.py --project my-drama --check-determinism 0.2,10,20
 python3 scripts/render_video.py --project my-drama --audio my-drama/audio/master.mp3 --output my-drama/output-1080p.mp4
 ```
+
+`render_video.py` refuses to encode without that approval, and refuses again if `drama.json`, `timing.json` or the synced stage data changed afterwards — a sign-off only covers the film that was actually watched.
 
 Rendering fans out across parallel workers (half the CPU cores by default, each with its own headless Chrome and encoder) and concatenates the slices losslessly — roughly five times faster than a single process. Force `--workers 1` to render serially.
 

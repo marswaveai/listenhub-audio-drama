@@ -94,13 +94,22 @@ python3 scripts/align_audio.py \
 python3 scripts/prep_assets.py my-drama/tools/prep.json --out-dir my-drama/assets/img
 python3 scripts/prep_assets.py --preview my-drama/assets/img/pose_*.png --preview-out my-drama/review/alpha-check.png
 
-# 5. 填好 drama.json → 同步舞台数据 → 先在浏览器里实时预览 → 再抽帧确认 → 渲染 1080p30 MP4
+# 5. 填好 drama.json → 同步舞台数据 → 量尺寸审位 → 浏览器实时预览 → 等你点头 → 渲染 1080p30 MP4
 python3 scripts/init_project.py sync my-drama
 
-# 实时预览：整片在浏览器里按真实时间播放，改完立刻能看（渲染慢的机器先看这个）
+# 审位：量一个门 / 床 / 帐杆的真实高度，换算出人物该多大、脚该踩在哪一行
+python3 scripts/stage_audit.py measure --plate my-drama/assets/img/bg_room.png \
+  --landmark 640,300,880,1010 --object-height 2.1
+# 审位检查 + 每场渲染一帧带 100px 网格的对照表，用眼睛看比例对不对
+python3 scripts/stage_audit.py audit --project my-drama
+
+# 实时预览：整片在浏览器里按真实时间播放，顶部有场景条可以直接跳
 python3 scripts/preview_stage.py --project my-drama
 # 要录屏就用干净模式：藏掉控制条，点画面 / 空格播放，←/→ 逐帧推进
 python3 scripts/preview_stage.py --project my-drama --hud off
+
+# 你看完点头了才签收，签收之前渲染会直接拒绝
+python3 scripts/preview_stage.py --project my-drama --approve --note "用户已看过"
 
 python3 scripts/render_video.py --project my-drama --snapshot-at 0,5,18 --snapshot-dir my-drama/review
 python3 scripts/render_video.py --project my-drama --check-determinism 0.2,10,20
@@ -110,6 +119,8 @@ python3 scripts/render_video.py \
   --output my-drama/output-1080p.mp4 \
   --fps 30
 ```
+
+渲染前必须先预览、由真人确认。`render_video.py` 没有 `tools/preview-signoff.json` 会拒绝编码；签收之后只要 `drama.json`、`timing.json` 或舞台数据再改一个字，签收作废，得重新预览。
 
 渲染默认按 CPU 核数自动开多个 worker 并发抓帧再无损拼接，比单进程快四到五倍；也可以用 `--workers 1` 强制单进程。
 
@@ -135,7 +146,8 @@ listenhub-audio-drama/
 │   ├── mix_audio.py              # 分句配音与 BGM 自动侧链压低混音
 │   ├── prep_assets.py            # 抠图、孔洞清理、纸偶描边投影与棋盘格预览
 │   ├── init_project.py           # 工程初始化与舞台数据同步
-│   ├── preview_stage.py          # 本地起服务实时预览舞台（支持无控制条录屏模式）
+│   ├── preview_stage.py          # 本地起服务实时预览舞台（场景跳转 / 无控制条录屏 / 预览签收）
+│   ├── stage_audit.py            # 人物比例与落地审位（量尺换算法 + 网格对照表）
 │   ├── render_video.py           # Chrome CDP + FFmpeg 多进程并发渲染（含黑屏/断图/字幕守卫）
 │   └── check_env.py              # 本地环境与路由体检
 └── tests/

@@ -15,6 +15,18 @@ Turn novels, history episodes, or drama scripts into polished **1080p motion-com
 
 Start from the bundled 30-second golden template in `examples/starter-ink-shadow/` whenever unsure about schema details.
 
+## Delivery Contract (Not Optional)
+
+A perfect render of a badly staged film is worthless, and rendering is the slowest, most expensive step. So the order is fixed:
+
+1. **Audit placement** — `stage_audit.py audit`, then look at the gridded contact sheets.
+2. **Preview in a browser** — `preview_stage.py`, show the film to the user at real time.
+3. **Wait for a yes.** Not silence, not "looks fine" from yourself. The user.
+4. **Approve** — `preview_stage.py --project <dir> --approve`.
+5. **Only then render.** `render_video.py` refuses to encode without that approval, and refuses again if `drama.json`, `tools/timing.json` or `stage/drama-data.js` changed since — a stale client was watched for a film that is no longer this film.
+
+The gates are there because staging mistakes pass every automatic check: oversized figures, feet in the air, furniture drawn twice, the same plate at two character sizes. They render cleanly and look broken, which costs a full re-render instead of a one-line fix.
+
 ## Step 0: Check Environment & Pick Media Route
 
 ```bash
@@ -147,7 +159,30 @@ Prefer declarative scenes in `my-drama/drama.json` over hand-writing `stage/scen
 
 Copy `examples/starter-ink-shadow/drama.json` as your starting point. Only write custom `window.CUSTOM_SCENES[sceneId]` JS (see [references/stage-and-effects.md](./references/stage-and-effects.md)) when you need bespoke geometric diagrams or split-screen effects beyond the declarative primitives.
 
-## Step 6: Preview Live in the Browser (Do This Before Rendering)
+## Step 6: Stage & Audit Placement (Before Preview or Render)
+
+A stage can render perfectly and still look wrong, because the failure mode here is not a rendering bug: a figure twice the height of the door, feet hanging above the floor, a quilt pasted onto a plate that already draws a bed, or the same background reused at two character sizes. Every automated guard passes all of those.
+
+**Scale comes from the plate, not from the thumbnail.** Measure a landmark whose real height you know and convert:
+
+```bash
+python3 scripts/stage_audit.py measure \
+  --plate my-drama/assets/img/bg_room.png \
+  --landmark 640,300,880,1010 --object-height 2.1 --human-height 1.72
+# -> { "maxHeight": 582, "bottom": 70, "centerX": 760 }
+```
+
+Paste `maxHeight` / `bottom` / `x` into `drama.json`. `bottom` is measured from the frame edge to the **ground line under that spot**, so feet land on the floor rather than floating.
+
+Then run the audit and actually look at what it renders:
+
+```bash
+python3 scripts/stage_audit.py audit --project my-drama
+```
+
+It fails on oversized actors, off-frame placement, missing ground contact, insert cards covering the actor they support, figures standing inside each other, and a shared plate used at two different scales — and writes gridded contact sheets to `my-drama/review/audit/sheet_*.png` for the proportion judgement no check can make. Read [references/staging.md](./references/staging.md) before placing actors in a new kind of set; it lists the four traps and the landmarks worth measuring.
+
+## Step 7: Preview Live in the Browser (Do This Before Rendering)
 
 Rendering thousands of 1080p frames through headless Chrome takes minutes on a slow machine. The stage itself plays in real time in a normal browser, and it is the exact same deterministic renderer, so the preview is what the MP4 will contain.
 
@@ -164,7 +199,17 @@ python3 scripts/preview_stage.py --project my-drama --hud off --at 42
 
 Use the preview to fix timing, framing, and caption breaks first — every fix is instant here and costs minutes in a render. If the user needs a file right now and the machine is slow, screen-record the HUD-less preview; come back for the encoded MP4 later.
 
-## Step 7: Verify & Render 1080p MP4
+The preview page carries a **scene strip** across the top (one chip per scene, click to jump), because reviewing shot by shot is what catches a figure in the wrong place. Scrub with `←/→` (Shift = 1 s). When the user has watched the whole film and said yes:
+
+```bash
+python3 scripts/preview_stage.py --project my-drama --approve --note "user reviewed: pacing + staging ok"
+```
+
+That writes `tools/preview-signoff.json` and unlocks the render. Never approve on the user's behalf.
+
+## Step 8: Verify & Render 1080p MP4
+
+`render_video.py` checks the preview sign-off first and exits with code 2 if it is missing or stale. `--skip-preview-gate` exists for CI and throwaway tests only; using it to ship a cut nobody watched defeats the point of the gate.
 
 ```bash
 # Snapshot key beats for visual review (Frame 0 cover + mid-scenes)
@@ -186,6 +231,7 @@ Verify the final MP4 with `ffprobe` (both H.264 video and AAC audio streams pres
 ## Bundled Resources
 
 - `examples/starter-ink-shadow/` — Complete 30-second declarative golden template (script, `prep.json`, `drama.json`).
+- [references/staging.md](./references/staging.md) — Scale, ground contact and the compositing traps that pass every automated guard but look wrong on screen.
 - [references/listenhub-api.md](./references/listenhub-api.md) — ListenHub SeedAudio 1.5, Cloud ASR, and Seedream 5.5 OpenAPI reference & error codes.
 - [references/seedaudio-prompting.md](./references/seedaudio-prompting.md) — High-craft SeedAudio 1.5 timeline prompt rules.
 - [references/art-and-assets.md](./references/art-and-assets.md) — Layered still design, character sheets, and cutout/puppet prep.

@@ -654,6 +654,93 @@ class TestListenHubAudioDrama(unittest.TestCase):
             self.assertTrue(out_mp4.exists())
             self.assertEqual(res["frames"], 20)
 
+    def test_14_staging_audit_catches_placement_traps(self):
+        """The audit must fail the four mistakes that render perfectly and still look broken."""
+        import importlib
+
+        audit = importlib.import_module("stage_audit")
+
+        with tempfile.TemporaryDirectory() as td:
+            proj = Path(td)
+            (proj / "stage").mkdir(parents=True)
+            (proj / "assets" / "img").mkdir(parents=True)
+            Image.new("RGB", (300, 400), (200, 200, 200)).save(proj / "assets" / "img" / "pose.png")
+
+            drama = {
+                "scenes": [
+                    {
+                        "id": "scene-a",
+                        "background": "../assets/img/plate.png",
+                        "actors": [
+                            {"id": "giant", "src": "../assets/img/pose.png", "maxHeight": 900, "bottom": 120, "x": 1500},
+                        ],
+                        "inserts": [
+                            {"start": 0, "end": 2, "mode": "card", "position": "right", "src": "../assets/img/pose.png"}
+                        ],
+                    },
+                    {
+                        "id": "scene-b",
+                        "background": "../assets/img/plate.png",
+                        "actors": [
+                            {"id": "small", "src": "../assets/img/pose.png", "maxHeight": 480, "bottom": 120, "x": 900},
+                            {"id": "inside", "src": "../assets/img/pose.png", "maxHeight": 480, "bottom": 120, "x": 905},
+                        ],
+                    },
+                ]
+            }
+            codes = {i["code"] for i in audit.analyze_staging(drama, proj)}
+            self.assertIn("actor_oversized", codes)
+            self.assertIn("scale_jump_same_plate", codes)
+            self.assertIn("actors_overlap", codes)
+            self.assertIn("insert_covers_actor", codes)
+
+            clean = {
+                "scenes": [
+                    {
+                        "id": "scene-a",
+                        "background": "../assets/img/plate.png",
+                        "actors": [{"id": "ok", "src": "../assets/img/pose.png", "maxHeight": 420, "bottom": 150, "x": 700}],
+                    }
+                ]
+            }
+            self.assertEqual(audit.analyze_staging(clean, proj), [])
+
+    def test_15_landmark_measure_matches_human_scale(self):
+        """A 2.1 m door spanning 710 px puts a 1.72 m person at ~582 px."""
+        import importlib
+
+        audit = importlib.import_module("stage_audit")
+        res = audit.measure((640, 300, 880, 1010), object_height_m=2.1, human_height_m=1.72)
+        self.assertAlmostEqual(res["maxHeight"], 582, delta=3)
+        self.assertEqual(res["bottom"], 1080 - 1010)
+
+    def test_16_preview_gate_blocks_until_approved(self):
+        """No render without a preview the user actually saw, and edits invalidate it."""
+        import importlib
+
+        gate = importlib.import_module("preview_stage")
+
+        with tempfile.TemporaryDirectory() as td:
+            proj = Path(td)
+            (proj / "tools").mkdir(parents=True)
+            (proj / "stage").mkdir(parents=True)
+            (proj / "drama.json").write_text('{"scenes": []}', encoding="utf-8")
+            (proj / "tools" / "timing.json").write_text('{"duration": 1}', encoding="utf-8")
+            (proj / "stage" / "drama-data.js").write_text("window.DRAMA_DATA={};", encoding="utf-8")
+
+            ok, reason = gate.check_signoff(proj)
+            self.assertFalse(ok)
+            self.assertIn("no preview sign-off", reason)
+
+            gate.write_signoff(proj, "reviewed by the user")
+            ok, _ = gate.check_signoff(proj)
+            self.assertTrue(ok)
+
+            (proj / "drama.json").write_text('{"scenes": [1]}', encoding="utf-8")
+            ok, reason = gate.check_signoff(proj)
+            self.assertFalse(ok)
+            self.assertIn("stale", reason)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

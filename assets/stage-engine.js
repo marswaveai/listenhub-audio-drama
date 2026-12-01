@@ -369,6 +369,48 @@
       }
     }
 
+    /**
+     * Scene strip for review: one chip per scene, click to jump. Reviewing a film
+     * shot by shot is what catches a figure in the wrong place; scrubbing a two
+     * minute timeline to find the beat is not.
+     */
+    _buildSceneStrip() {
+      const scenes = (this.drama && this.drama.scenes) || [];
+      if (scenes.length < 2 || document.getElementById("scene-strip")) return;
+
+      const strip = document.createElement("div");
+      strip.id = "scene-strip";
+      strip.style.cssText =
+        "position:fixed;left:16px;right:16px;top:12px;z-index:999;display:flex;gap:8px;" +
+        "flex-wrap:wrap;align-items:center;padding:8px 12px;border-radius:10px;" +
+        "background:rgba(22,22,26,0.9);border:1px solid rgba(255,255,255,0.14);" +
+        "font:12px/1 sans-serif;color:#eee;";
+
+      const label = document.createElement("span");
+      label.textContent = "场景";
+      label.style.cssText = "opacity:0.6;margin-right:2px;";
+      strip.appendChild(label);
+
+      for (const scene of scenes) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = `${scene.title || scene.id}  ${Number(scene.start || 0).toFixed(1)}s`;
+        btn.style.cssText =
+          "padding:5px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.16);" +
+          "background:rgba(255,255,255,0.06);color:#eee;cursor:pointer;font:inherit;";
+        btn.addEventListener("click", () => {
+          window.__PREVIEW_SEEK__?.(Number(scene.start || 0) + 0.35);
+        });
+        strip.appendChild(btn);
+      }
+
+      const hint = document.createElement("span");
+      hint.textContent = "点场景跳转 · 空格播放 · ←/→ 微调";
+      hint.style.cssText = "opacity:0.55;margin-left:auto;";
+      strip.appendChild(hint);
+      document.body.appendChild(strip);
+    }
+
     _buildHud() {
       if (!this.elHud) return;
       if (this.exportMode) {
@@ -388,6 +430,8 @@
       // cleanly; click the picture or press Space to play/pause.
       if (!this.showHud) {
         this.elHud.style.display = "none";
+      } else {
+        this._buildSceneStrip();
       }
 
       if (slider) {
@@ -443,6 +487,14 @@
       };
 
       if (playBtn) playBtn.addEventListener("click", togglePlay);
+
+      // Lets the scene strip jump straight to a beat without fighting the ruler.
+      window.__PREVIEW_SEEK__ = (t) => {
+        currentT = Math.max(0, Math.min(this.duration, Number(t) || 0));
+        if (audioEl && audioEl.src) audioEl.currentTime = currentT;
+        this.renderAt(currentT);
+        updateHud(currentT);
+      };
 
       // Click the picture or hit Space to play/pause — this is what makes a HUD-less
       // stage recordable: hide the control bar, press record, then click once.

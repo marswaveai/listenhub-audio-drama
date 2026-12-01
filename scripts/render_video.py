@@ -771,6 +771,11 @@ def main() -> int:
         default=0,
         help="Parallel render workers (0 = auto: half the CPU cores, capped at 6). Each worker runs its own headless Chrome and encoder.",
     )
+    parser.add_argument(
+        "--skip-preview-gate",
+        action="store_true",
+        help="Render without a preview approval. Only for CI and throwaway tests — a film nobody watched is a film that ships broken.",
+    )
     args = parser.parse_args()
 
     project_root = args.project.resolve()
@@ -799,6 +804,21 @@ def main() -> int:
         res = check_determinism(project_root, args.stage, times, args.width, args.height, query)
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0 if res["ok"] else 1
+
+    if not args.skip_preview_gate:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from preview_stage import check_signoff
+
+        approved, reason = check_signoff(project_root)
+        if not approved:
+            print(
+                "Render blocked: " + reason + "\n"
+                "Preview first, show it to the user, get a yes, then approve. "
+                "Staging mistakes survive a perfect render — see references/staging.md.",
+                file=sys.stderr,
+            )
+            return 2
+        print(f"[gate] {reason}", file=sys.stderr)
 
     res = render_mp4(
         project_root=project_root,
