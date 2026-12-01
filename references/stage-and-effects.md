@@ -14,7 +14,7 @@
 | `actors` | `[{ "id": "hero", "slot": "center", "bottom": 170, "maxHeight": 620, "motion": "breathe", "groundShadow": true, "poses": [{"at": 0, "src": "../assets/img/pose_a.png"}, {"at": 12.5, "src": "../assets/img/pose_b.png"}] }]` | Multi-character staging (`slot`: `"left"` = 520px, `"center"` = 960px, `"right"` = 1400px, or explicit `x`). Includes automatic soft ground shadows, entry/exit fades (`start`/`end`), `breathe` / `walk` / `idle` motion, `flipX`, and elastic pose swaps |
 | `mist` | `true` (plus `mistColor`, `mistAlpha`, `mistOpacity`) | Seamless drifting ink/fog atmosphere band |
 | `particles` | `"leaves"` or `{ "type": "embers", "count": 48, "opacity": 0.8 }` | Six pure-`t` deterministic Canvas presets: `leaves`, `snow`, `embers`, `rain`, `locusts`, `dust` |
-| `inserts` | `[{ "start": 3.5, "end": 8.5, "src": "../assets/img/ins_scroll.png", "mode": "card", "position": "right" }]` | `mode: "fullscreen"` (full-frame zoom close-up) or `mode: "card"` (framed inset picture-in-picture card) |
+| `inserts` | `[{ "start": 3.5, "end": 8.5, "src": "../assets/img/ins_scroll.png", "mode": "card", "position": "right" }]` | `mode: "fullscreen"` (full-frame zoom close-up) or `mode: "card"` (picture-in-picture). A card is deliberately small — `cardWidth` 720 / `cardHeight` 460 by default, `cardScrim` 0.22 over the frame — because it must leave the actors readable while it is up. Tune `cardWidth`, `cardHeight`, `cardScrim`, and `padding` per insert. |
 | `flashes` | `[{ "at": 14.2, "duration": 0.28, "color": "#d94b38", "peakOpacity": 0.55 }]` | Beat flash overlays on dramatic turns or impacts |
 
 See `examples/starter-ink-shadow/drama.json` for a complete multi-scene declarative example.

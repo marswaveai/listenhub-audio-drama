@@ -44,7 +44,7 @@ def op_unwhite(
     threshold: int = 28,
     feather: int = 12,
     sample_border: bool = True,
-    remove_holes: bool = True,
+    remove_holes: bool = False,
     min_hole_area: int = 600,
 ) -> Image.Image:
     """Flood-fill from edges (and optionally large enclosed background holes like under arms/staffs)."""
@@ -441,7 +441,7 @@ def run_prep_config(prep_path: Path, out_dir: Path, style_key: str) -> dict:
                     threshold=int(params.get("threshold", 28)),
                     feather=int(params.get("feather", 12)),
                     sample_border=bool(params.get("sample_border", True)),
-                    remove_holes=bool(params.get("remove_holes", True)),
+                    remove_holes=bool(params.get("remove_holes", False)),
                     min_hole_area=int(params.get("min_hole_area", 600)),
                 )
             elif op_name == "lumakey":

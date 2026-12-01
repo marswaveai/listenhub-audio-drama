@@ -927,16 +927,21 @@
               }
               const iz = lerp(activeInsert.zoomStart ?? 1.02, activeInsert.zoomEnd ?? 1.09, iu);
               if (activeInsert.mode === "card") {
-                insertWrap.style.background = "rgba(10, 9, 8, 0.42)";
+                // A card is a picture-in-picture, not a takeover: it must leave the actors
+                // readable, so it defaults to roughly a third of the frame instead of half.
+                const cardW = activeInsert.cardWidth ?? 720;
+                const cardH = activeInsert.cardHeight ?? 460;
+                const scrim = activeInsert.cardScrim ?? 0.22;
+                insertWrap.style.background = `rgba(10, 9, 8, ${scrim})`;
                 insertWrap.style.display = "flex";
                 insertWrap.style.alignItems = "center";
                 insertWrap.style.justifyContent = activeInsert.position === "left" ? "flex-start"
                   : activeInsert.position === "right" ? "flex-end" : "center";
-                insertWrap.style.padding = "0 120px 110px 120px";
+                insertWrap.style.padding = activeInsert.padding ?? "0 96px 132px 96px";
                 insertImg.style.width = "auto";
                 insertImg.style.height = "auto";
-                insertImg.style.maxWidth = "980px";
-                insertImg.style.maxHeight = "600px";
+                insertImg.style.maxWidth = `${cardW}px`;
+                insertImg.style.maxHeight = `${cardH}px`;
                 insertImg.style.borderRadius = "10px";
                 insertImg.style.border = "2px solid rgba(226, 200, 152, 0.45)";
                 insertImg.style.boxShadow = "0 24px 64px rgba(0, 0, 0, 0.72)";
