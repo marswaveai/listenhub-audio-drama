@@ -1,70 +1,84 @@
-# ListenHub Audio Drama Skill (`listenhub-audio-drama`)
+# ListenHub Audio Drama
 
 [中文文档](./README.md)
 
-An open-source Agent Skill (v2.0) that turns novels, history stories, or scripts into **1080p illustrated motion-comic / audio-drama videos**. It **prioritizes the ListenHub SeedAudio 1.5 (`listenhub-voice-1.5`) OpenAPI** when `LISTENHUB_API_KEY` is set, seamlessly falls back to **host built-in TTS / music / image tools** (such as Cola's native media tools) when no API key is configured, and drives visuals with a **zero-JS cinema-grade declarative stage engine** rendered locally via Chrome CDP + FFmpeg.
+Turn a novel chapter, history story, or dialogue script into a complete **1080p illustrated motion-comic / audio-drama video** — with multi-character acting, room ambience, foley SFX, background music, synced subtitles, and layered camera motion.
 
----
+Instead of burning credits on frame-by-frame video generation, it splits sound and picture cleanly: **ListenHub SeedAudio 1.5** produces the entire audio drama in one continuous pass (voices, acting, SFX, and music), **Seedream 5.5** creates a handful of consistent layered stills and character cutouts, and a local deterministic stage engine animates cameras, breathing, particles, close-up inserts, and subtitles straight into 1080p MP4. You get consistent faces, crisp typography, and frame-exact timing at a fraction of video-model cost.
 
-## Featured Demo — *Those Things in the Ming Dynasty* (Ink-Shadow · 72s 1080p30)
+## Demo — *Those Things in the Ming Dynasty* (72s · 1080p30)
 
-[![Ming Dynasty Ink-Shadow Audio Drama Demo — Click to watch on X](./docs/demo-ming-preview.jpg)](https://x.com/oran_ge/status/2127752200642560069)
+[![Ming Dynasty Ink-Shadow Audio Drama Demo](./docs/demo-ming-preview.jpg)](https://x.com/oran_ge/status/2127752200642560069)
 
-> Click the cover above to watch the full video on X: [Watch *Ming Dynasty* Demo on X](https://x.com/oran_ge/status/2127752200642560069)  
-> *(Note: GitHub Markdown strips external `<iframe>` embeds. Once pushed to GitHub, you can also drag-and-drop an MP4 into the GitHub editor to use a native inline `<video>` player.)*
+Click the cover above to watch the full ink-shadow episode: [Watch on X](https://x.com/oran_ge/status/2127752200642560069)
 
----
+## Three Ways to Run
 
-## Highlights (v2.0)
+Pick whichever matches your setup:
 
-- **Smart 3-Tier Media Routing**:
-  1. **Route 1 (Preferred — `LISTENHUB_API_KEY`)**: ListenHub SeedAudio 1.5 (`listenhub-voice-1.5`, up to 360s, up to 6 voices, acting + SFX + BGM in one take), ListenHub Cloud word-level ASR, and Seedream 5.5 layered stills.
-  2. **Route 2 (Zero-Key Host Built-In)**: No API key? If your agent host provides built-in TTS, music, and image generation (e.g. Cola), produce per-line clips + BGM + stills directly and feed them into `scripts/mix_audio.py` and `scripts/prep_assets.py`.
-  3. **Route 3 (BYO Media)**: Drop in any existing audio file and stills; built-in 50ms RMS envelope alignment needs zero extra installs.
-- **Declarative Cinema Engine — Works Great Even on Fast Models (e.g. DeepSeek Flash)**:
-  - `drama.json` declaratively supports `camera` (`push-in`/`pull-out`/`pan-left`/`pan-right`/`shakes`), multi-character `actors` with automatic soft ground shadows & elastic pose swaps, **6 built-in pure-time particle presets** (`leaves`, `snow`, `embers`, `rain`, `locusts`, `dust`), fullscreen/card `inserts`, and beat `flashes`.
-  - **Zero custom JavaScript required for 90% of episodes.** Flagship models can still register optional `window.CUSTOM_SCENES[sceneId]` for bespoke visuals.
-- **Automatic Caption Splitting & Pre-Render Visual Guards**:
-  - Auto-splits long sentences into crisp 1–2 line captions (`--max-caption-chars 24`).
-  - `render_video.py` verifies mounted DOM nodes, non-blank luma/variance, zero broken images (`naturalWidth > 0`), and caption line count before encoding.
-- **Golden 30s Starter Example Included**: Copy [`examples/starter-ink-shadow/`](./examples/starter-ink-shadow/) to ship on the first run.
+1. **With a ListenHub API Key (Recommended)**  
+   Uses ListenHub SeedAudio 1.5 for single-pass audio drama (up to 6 minutes, up to 6 reference voices), ListenHub Cloud word-level ASR for subtitle timing, and Seedream 5.5 for consistent layered art — all with one key.
+2. **Inside Cola or Another Agent With Built-In Voice & Image Tools (No API Key Needed)**  
+   Generate per-line voice clips, instrumental BGM, and layered stills with your host agent's built-in tools, then run the exact same local mixing, cutout prep, and stage rendering pipeline.
+3. **Bring Your Own Audio & Stills**  
+   Drop in an existing audio file (for example, exported from ListenHub web) and images; built-in RMS envelope alignment needs zero extra installs.
 
----
+## What's Inside
 
-## API Key Setup (Optional for Host Built-In Users)
+- **7 Built-In Theater Art Styles**: `copperplate` (default), `ink-shadow`, `papercut`, `storybook-cel`, `noir-manga`, `woodcut`, and `oil-storybook` — each with locked art prompts, color palettes, caption themes, and paper-puppet rim/shadow presets.
+- **No Hand-Coded Animation Required (Works Great on Fast Models Too)**: Camera pushes/pans/shakes, multi-character staging with automatic ground shadows and elastic pose swaps, 6 deterministic particle presets (`leaves`, `snow`, `embers`, `rain`, `locusts`, `dust`), fullscreen or framed-card close-ups, and beat flashes all live cleanly in `drama.json`. Fast models like DeepSeek Flash can ship polished episodes without writing JavaScript, while custom JS scenes remain available when you want bespoke visuals.
+- **Built-In Safety Nets**: Verbatim script verification, SeedAudio 1.5 length & pacing linting, automatic 1–2 line caption splitting, and pre-render visual checks that catch unmounted scenes, blank frames, or broken image paths before encoding.
+- **Portable & Zero External HTTP Dependencies**: Works with Cola, Claude Code, Codex, Cursor, or any Agent Skills client.
 
-This repository contains **zero hardcoded credentials**.
+## Setup
 
-- **For Route 1 (SeedAudio 1.5 OpenAPI)**: Get a personal key from your **ListenHub account** (`https://listenhub.ai` → Settings → **API Keys**, `lh_sk_...`) and export it locally:
-  ```bash
-  export LISTENHUB_API_KEY="lh_sk_your_personal_key_here"
-  ```
-  Also reads `~/.config/listenhub/openapi.json` automatically.
-- **For Route 2 (Cola / Built-In Host Media Tools)**: No API key needed — run `python3 scripts/check_env.py` and let your agent use built-in TTS/music/image tools with `scripts/mix_audio.py`.
+### 1. Install Local Dependencies
 
----
-
-## Quick Start
+Requires Python 3.9+, `ffmpeg` / `ffprobe`, and Chrome or Chromium:
 
 ```bash
 git clone https://github.com/marswaveai/listenhub-audio-drama.git
 cd listenhub-audio-drama
 pip install Pillow numpy
-python3 scripts/check_env.py
+```
 
-# 1. Initialize project
+Place or symlink the folder into your agent's skills directory.
+
+### 2. Configure ListenHub API Key (Optional)
+
+This repository contains zero hardcoded credentials. To enable ListenHub SeedAudio 1.5 API calls:
+
+1. Sign in to your personal [ListenHub](https://listenhub.ai/) account and create a key on the **API Keys** settings page.
+2. Export it in your shell (never commit keys to git):
+
+```bash
+export LISTENHUB_API_KEY="lh_sk_your_personal_key_here"
+```
+
+The scripts also detect `~/.config/listenhub/openapi.json` automatically. Verify your setup with:
+
+```bash
+python3 scripts/check_env.py
+```
+
+## Quick Start
+
+A complete 30-second ink-shadow template is ready to copy in [`examples/starter-ink-shadow/`](./examples/starter-ink-shadow/):
+
+```bash
+# 1. Initialize a project
 python3 scripts/init_project.py init my-drama --title "Episode 1" --style ink-shadow
 
-# 2. Lint SeedAudio 1.5 prompt
+# 2. Lint SeedAudio 1.5 script
 python3 scripts/script_builder.py lint-seedaudio examples/starter-ink-shadow/prompts/seedaudio-part1.txt
 
-# 3. Generate audio (Route 1: SeedAudio 1.5 API + Cloud ASR)
+# 3. Generate single-pass audio with SeedAudio 1.5 + align captions via Cloud ASR
 python3 scripts/listenhub_voice.py estimate --model listenhub-voice-1.5 --duration 32
 python3 scripts/listenhub_voice.py generate --text-file my-drama/prompts/seedaudio-part1.txt --duration-hint 32 --out my-drama/audio/master.mp3
 python3 scripts/listenhub_voice.py transcribe my-drama/audio/master.mp3 --out my-drama/tools/transcript.json
 python3 scripts/align_audio.py --audio my-drama/audio/master.mp3 --script my-drama/prompts/part1.txt --listenhub-transcript my-drama/tools/transcript.json --output my-drama/tools/timing.json
 
-# 4. Prep cutouts, sync declarative drama.json, verify determinism, and render 1080p30 MP4
+# 4. Prep cutouts, sync drama.json, verify determinism, and render 1080p30 MP4
 python3 scripts/prep_assets.py my-drama/tools/prep.json --out-dir my-drama/assets/img
 python3 scripts/init_project.py sync my-drama
 python3 scripts/render_video.py --project my-drama --check-determinism 0.2,10,20

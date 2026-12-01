@@ -4,7 +4,7 @@ description: "Turn a novel chapter, story text, or script into a 1080p illustrat
 license: MIT
 ---
 
-# ListenHub Audio Drama (v2.0 — SeedAudio 1.5 First, Zero-JS Declarative Stage)
+# ListenHub Audio Drama (SeedAudio 1.5 First, Zero-JS Declarative Stage)
 
 Turn novels, history episodes, or drama scripts into polished **1080p motion-comic / audio-drama videos** at a fraction of video-model cost:
 

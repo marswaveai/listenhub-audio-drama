@@ -1,4 +1,4 @@
-# Declarative Stage Engine & Visual Effects Cookbook (v2.0)
+# Declarative Stage Engine & Visual Effects Cookbook
 
 ## 1. Declarative-First Authoring (Recommended — Zero Custom JS!)
 
