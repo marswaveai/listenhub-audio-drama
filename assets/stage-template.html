@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1920, initial-scale=1.0" />
+  <title>{{TITLE}}</title>
+  <style>
+    :root {
+      --stage-bg: #11100e;
+      --caption-bg: rgba(17, 15, 13, 0.86);
+      --caption-text: #efe7d4;
+      --caption-border: rgba(209, 186, 140, 0.34);
+      --role-bg: #c89f5d;
+      --role-text: #17130e;
+      --direction-text: #cbbca0;
+      --cue-bg: rgba(22, 19, 15, 0.84);
+      --cue-text: #e4c98b;
+      --card-bg: rgba(23, 20, 16, 0.88);
+      --card-text: #e8dfc9;
+      --accent: #c89f5d;
+      --progress: #d1aa67;
+      --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+      --font-sans: "Hiragino Sans GB", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #080808;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      color: var(--caption-text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body:not(.export-mode) {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #stage {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background: var(--stage-bg);
+      overflow: hidden;
+      transform-origin: center center;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.72);
+    }
+
+    body.export-mode #stage {
+      box-shadow: none;
+      transform: none !important;
+    }
+
+    #scenes-root {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+
+    .scene-host {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .layer-bg {
+      position: absolute;
+      inset: -4%;
+      width: 108%;
+      height: 108%;
+      object-fit: cover;
+      z-index: 1;
+      will-change: transform;
+    }
+
+    .layer-mid {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      max-height: 100%;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .actor-anchor {
+      position: absolute;
+      z-index: 20;
+      transform-origin: 50% 100%;
+      will-change: transform;
+    }
+
+    .actor-img {
+      display: block;
+      max-height: 760px;
+      width: auto;
+      pointer-events: none;
+    }
+
+    .layer-mist {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 2400px;
+      height: 420px;
+      z-index: 26;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    .insert-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      background: #0a0908;
+      opacity: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .insert-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      will-change: transform;
+    }
+
+    .layer-vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      pointer-events: none;
+      background: radial-gradient(ellipse at center, rgba(0,0,0,0) 48%, rgba(0,0,0,0.68) 100%);
+    }
+
+    /* Frame-0 Cover */
+    #cover-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 42%, #231e18 0%, #0d0c0a 78%);
+      text-align: center;
+    }
+
+    .cover-bg {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      opacity: 0.72;
+      filter: brightness(0.84);
+    }
+
+    .cover-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(10,9,8,0.22) 0%, rgba(10,9,8,0.62) 60%, rgba(10,9,8,0.88) 100%);
+    }
+
+    .cover-content {
+      position: relative;
+      z-index: 2;
+      max-width: 1440px;
+      padding: 46px 84px;
+      border-radius: 16px;
+      background: radial-gradient(ellipse at center, rgba(10, 10, 12, 0.74) 0%, rgba(10, 10, 12, 0.36) 64%, rgba(10, 10, 12, 0) 100%);
+    }
+
+    .cover-title {
+      font-family: var(--font-serif);
+      font-size: 94px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #fbf4e4;
+      text-shadow: 0 4px 12px rgba(0, 0, 0, 0.92), 0 12px 44px rgba(0, 0, 0, 0.92);
+      margin-bottom: 24px;
+    }
+
+    .cover-subtitle {
+      font-family: var(--font-sans);
+      font-size: 30px;
+      letter-spacing: 0.22em;
+      color: var(--accent);
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.85);
+    }
+
+    #transition-flash {
+      position: absolute;
+      inset: 0;
+      z-index: 55;
+      background: #f5ebd4;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Sound cue indicator (top-left) */
+    #cue-box {
+      position: absolute;
+      top: 44px;
+      left: 56px;
+      z-index: 60;
+      max-width: 820px;
+      padding: 12px 22px;
+      border-radius: 6px;
+      background: var(--cue-bg);
+      border-left: 4px solid var(--accent);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #cue-text {
+      font-size: 24px;
+      line-height: 1.45;
+      color: var(--cue-text);
+      letter-spacing: 0.04em;
+    }
+
+    /* Setting card (top-right) */
+    #card-box {
+      position: absolute;
+      top: 44px;
+      right: 56px;
+      z-index: 60;
+      width: 480px;
+      padding: 18px 24px;
+      border-radius: 8px;
+      background: var(--card-bg);
+      border: 1px solid var(--caption-border);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.46);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #card-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.1em;
+      margin-bottom: 8px;
+    }
+
+    #card-body {
+      font-size: 20px;
+      line-height: 1.55;
+      color: var(--card-text);
+    }
+
+    /* Captions + role/direction plate (bottom) */
+    #caption-layer {
+      position: absolute;
+      left: 110px;
+      right: 110px;
+      bottom: 54px;
+      z-index: 65;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #caption-meta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+
+    #role-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 16px;
+      border-radius: 4px;
+      background: var(--role-bg);
+      color: var(--role-text);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+    }
+
+    #direction-label {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 14px;
+      border-radius: 4px;
+      background: rgba(14, 12, 10, 0.78);
+      border: 1px solid var(--caption-border);
+      color: var(--direction-text);
+      font-size: 20px;
+      letter-spacing: 0.03em;
+    }
+
+    #caption-plate {
+      max-width: 1620px;
+      padding: 16px 34px;
+      border-radius: 8px;
+      background: var(--caption-bg);
+      border: 1px solid var(--caption-border);
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.52);
+      text-align: center;
+    }
+
+    #caption-text {
+      font-family: var(--font-serif);
+      font-size: 38px;
+      line-height: 1.42;
+      color: var(--caption-text);
+      letter-spacing: 0.04em;
+    }
+
+    #progress-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 4px;
+      z-index: 70;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    #progress-fill {
+      width: 0%;
+      height: 100%;
+      background: var(--progress);
+    }
+
+    /* Interactive preview HUD (hidden when ?export=1) */
+    #preview-hud {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 12px;
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: rgba(22, 22, 26, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #f0f0f0;
+      font-size: 14px;
+    }
+
+    #preview-hud button {
+      padding: 6px 14px;
+      border-radius: 6px;
+      border: none;
+      background: var(--accent);
+      color: #16120c;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #hud-slider {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+
+    #preview-hud label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main id="stage">
+    <div id="scenes-root"></div>
+
+    <div id="cover-layer">
+      <div class="cover-bg"></div>
+      <div class="cover-scrim"></div>
+      <div class="cover-content">
+        <h1 class="cover-title"></h1>
+        <p class="cover-subtitle"></p>
+      </div>
+    </div>
+
+    <div id="transition-flash"></div>
+
+    <aside id="cue-box"><div id="cue-text"></div></aside>
+    <aside id="card-box">
+      <div id="card-title"></div>
+      <div id="card-body"></div>
+    </aside>
+
+    <section id="caption-layer">
+      <div id="caption-meta">
+        <span id="role-chip"></span>
+        <span id="direction-label"></span>
+      </div>
+      <div id="caption-plate">
+        <div id="caption-text"></div>
+      </div>
+    </section>
+
+    <div id="progress-bar"><div id="progress-fill"></div></div>
+  </main>
+
+  <div id="preview-hud">
+    <button id="hud-play" type="button">播放</button>
+    <input id="hud-slider" type="range" min="0" max="10" step="0.033" value="0" />
+    <span id="hud-time">0.00s / 10.00s</span>
+    <label><input id="hud-sub" type="checkbox" checked /> 字幕</label>
+    <label><input id="hud-prompt" type="checkbox" checked /> 提示词/音效</label>
+    <label>加载音频 <input id="hud-audio-file" type="file" accept="audio/*" /></label>
+    <audio id="preview-audio" preload="auto"></audio>
+  </div>
+
+  <script src="./stage-engine.js"></script>
+  <script src="./drama-data.js"></script>
+  <script src="./scenes.js"></script>
+  <script>
+    (function boot() {
+      const data = window.DRAMA_DATA || {};
+      const app = new window.ColaStage.StageApp({
+        drama: data.drama || {},
+        timing: data.timing || {},
+        manifest: data.manifest || {},
+        style: data.style || {},
+        fps: (data.drama && data.drama.fps) || 30,
+        coverHold: (data.drama && data.drama.coverHold) ?? 0.55,
+      });
+
+      const customBuilders = window.CUSTOM_SCENES || {};
+      const scenes = (data.drama && data.drama.scenes) || [];
+      for (const sceneDef of scenes) {
+        if (customBuilders[sceneDef.id]) {
+          app.registerScene(sceneDef, customBuilders[sceneDef.id]);
+        } else {
+          app.registerDeclarativeScene(sceneDef);
+        }
+      }
+      app.mount();
+    })();
+  </script>
+</body>
+</html>

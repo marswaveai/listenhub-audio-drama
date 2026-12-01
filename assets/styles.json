@@ -1,0 +1,219 @@
+{
+  "copperplate": {
+    "name": "铜版画纸偶剧场",
+    "tagline": "维多利亚蚀刻排线、泛黄旧纸、剪纸白边纸偶",
+    "suits": "年代剧、悬疑、哥特、雾都、奇幻暗黑",
+    "prompt_lock_zh": "维多利亚时代精致铜版蚀刻版画插画，细密交叉排线阴影，复古做旧泛黄纸张质感，炭黑、铁灰、病态煤气灯暖黄与极少量暗红点缀，手工纸偶剧场分层美学，画面中绝对不要出现任何文字、字母、水印、签名或边框",
+    "prompt_lock_en": "Victorian copperplate etching illustration, fine cross-hatching shading, aged parchment grain, charcoal black, iron grey, gaslamp ochre and subtle crimson accents, layered paper-puppet theater aesthetic, strictly no text, no letters, no watermark, no signature, no border",
+    "puppet": {
+      "rim_px": 5,
+      "rim_color": [238, 229, 208, 255],
+      "shadow_blur": 14,
+      "shadow_offset": [6, 10],
+      "shadow_color": [12, 10, 8, 135]
+    },
+    "palette": {
+      "stage_bg": "#11100e",
+      "caption_bg": "rgba(17, 15, 13, 0.86)",
+      "caption_text": "#efe7d4",
+      "caption_border": "rgba(209, 186, 140, 0.34)",
+      "role_bg": "#c89f5d",
+      "role_text": "#17130e",
+      "direction_text": "#cbbca0",
+      "cue_bg": "rgba(22, 19, 15, 0.84)",
+      "cue_text": "#e4c98b",
+      "card_bg": "rgba(23, 20, 16, 0.88)",
+      "card_text": "#e8dfc9",
+      "accent": "#c89f5d",
+      "progress": "#d1aa67"
+    },
+    "motion_note": "纸偶定格质感：换姿态带短暂预备和轻回弹，关节感明显，镜头节奏沉稳",
+    "atmosphere": "漂浮煤雾带、昏黄路灯光晕、微细纸张颗粒"
+  },
+  "ink-shadow": {
+    "name": "水墨皮影",
+    "tagline": "宣纸泼墨、皮影镂空剪影、朱砂与靛蓝点彩",
+    "suits": "武侠、志怪、民俗、历史演义、东方神话",
+    "prompt_lock_zh": "中国传统水墨画与皮影戏结合的舞台美学，半透明镂空皮影造型，生宣纸水墨晕染留白，墨黑、靛青、石绿与一抹朱砂红点缀，层次分明的剪影透光感，画面中绝对不要出现任何文字、印章、题字、水印或边框",
+    "prompt_lock_en": "Traditional Chinese ink wash painting fused with shadow-puppet theater aesthetics, translucent carved leather silhouette, xuan paper ink wash diffusion, sumi black, indigo, mineral green and a touch of vermilion red, backlit layered stage depth, strictly no text, no calligraphy, no seal stamp, no watermark, no border",
+    "puppet": {
+      "rim_px": 3,
+      "rim_color": [242, 232, 212, 220],
+      "shadow_blur": 18,
+      "shadow_offset": [8, 12],
+      "shadow_color": [18, 14, 10, 145]
+    },
+    "palette": {
+      "stage_bg": "#15120f",
+      "caption_bg": "rgba(22, 18, 14, 0.88)",
+      "caption_text": "#f3ead8",
+      "caption_border": "rgba(196, 86, 58, 0.42)",
+      "role_bg": "#b94632",
+      "role_text": "#faf4e8",
+      "direction_text": "#d7c7ae",
+      "cue_bg": "rgba(26, 21, 17, 0.86)",
+      "cue_text": "#e2b27d",
+      "card_bg": "rgba(244, 236, 220, 0.92)",
+      "card_text": "#231b15",
+      "accent": "#c24c36",
+      "progress": "#c24c36"
+    },
+    "motion_note": "提杆皮影摆动，重心在肩肘与下摆，配逆光火影微闪",
+    "atmosphere": "宣纸墨雾、飘浮火星、皮影灯箱逆光闪烁"
+  },
+  "papercut": {
+    "name": "彩色剪纸剧场",
+    "tagline": "立体卡纸拼贴、毛边纤维、柔和投影景深",
+    "suits": "童话、寓言、轻喜剧、治愈系奇幻",
+    "prompt_lock_zh": "手工多层彩色卡纸立体书拼贴插画，微纤维手撕纸边质感，柔和温暖的顶光投影与纸层纵深，奶油白、赭红、松石绿与暖芥末黄和谐配色，精致微缩舞台感，画面中绝对不要出现任何文字、字母、水印或边框",
+    "prompt_lock_en": "Handcrafted layered colored cardstock papercut pop-up theater illustration, tactile paper fiber edges, soft studio drop shadows creating diorama depth, warm cream, terracotta, teal and mustard yellow palette, strictly no text, no letters, no watermark, no border",
+    "puppet": {
+      "rim_px": 6,
+      "rim_color": [252, 248, 238, 255],
+      "shadow_blur": 16,
+      "shadow_offset": [7, 11],
+      "shadow_color": [25, 32, 46, 115]
+    },
+    "palette": {
+      "stage_bg": "#17202e",
+      "caption_bg": "rgba(22, 31, 46, 0.88)",
+      "caption_text": "#fbf6ea",
+      "caption_border": "rgba(240, 189, 102, 0.4)",
+      "role_bg": "#e4a246",
+      "role_text": "#1b2434",
+      "direction_text": "#cfd8e6",
+      "cue_bg": "rgba(24, 34, 50, 0.86)",
+      "cue_text": "#f3c778",
+      "card_bg": "rgba(251, 246, 234, 0.94)",
+      "card_text": "#1e2738",
+      "accent": "#e4a246",
+      "progress": "#e4a246"
+    },
+    "motion_note": "立体书折页弹起与横向滑轨抽拉，动作轻快有弹性",
+    "atmosphere": "温暖光斑、漂浮纸屑与柔和景深雾"
+  },
+  "storybook-cel": {
+    "name": "明亮绘本动画",
+    "tagline": "清澈暖调线稿、丰富道具光影、前景虚化",
+    "suits": "日常、恋爱、青春校园、治愈物语、音乐故事",
+    "prompt_lock_zh": "明亮温暖的日系手绘动画绘本风格，干净细腻的暖棕色线稿，通透水彩赛璐璐上色，阳光透过树叶与窗棂的柔和光斑，画面色彩清澈治愈，前景带有自然虚化光晕，画面中绝对不要出现任何文字、字母、水印或边框",
+    "prompt_lock_en": "Bright warm hand-drawn storybook anime cel illustration, clean delicate warm-brown linework, luminous watercolor cel shading, dappled sunlight bokeh and soft foreground depth blur, uplifting cozy atmosphere, strictly no text, no letters, no watermark, no border",
+    "puppet": {
+      "rim_px": 4,
+      "rim_color": [255, 252, 245, 245],
+      "shadow_blur": 12,
+      "shadow_offset": [4, 8],
+      "shadow_color": [48, 36, 64, 95]
+    },
+    "palette": {
+      "stage_bg": "#1f1b2e",
+      "caption_bg": "rgba(33, 27, 52, 0.84)",
+      "caption_text": "#ffffff",
+      "caption_border": "rgba(255, 198, 134, 0.42)",
+      "role_bg": "#f59e6c",
+      "role_text": "#231932",
+      "direction_text": "#e4d8f2",
+      "cue_bg": "rgba(36, 30, 56, 0.84)",
+      "cue_text": "#ffd29b",
+      "card_bg": "rgba(255, 253, 250, 0.94)",
+      "card_text": "#27203a",
+      "accent": "#f59e6c",
+      "progress": "#f59e6c"
+    },
+    "motion_note": "轻盈挤压拉伸与自然呼吸起伏，切镜柔和流畅",
+    "atmosphere": "暖阳浮尘、柔和光晕散景、微风花瓣"
+  },
+  "noir-manga": {
+    "name": "黑白网点漫画",
+    "tagline": "高反差黑白墨线、网点纸质感、一抹警示色",
+    "suits": "硬派推理、惊悚、动作、赛博科幻、犯罪题材",
+    "prompt_lock_zh": "高反差日系青年黑白漫画插画风格，锋利蘸水笔墨线、复古网点纸阴影过渡、大面积浓黑剪影与凌厉高光，极少量冷青或猩红单色点缀，镜头构图富有戏剧张力，画面中绝对不要出现任何文字、对话框、拟声词、水印或边框",
+    "prompt_lock_en": "High-contrast black and white seinen manga illustration, sharp dip-pen ink lines, classic screentone halftone shading, dramatic deep blacks and crisp highlights, single sparse crimson or cyan accent, cinematic framing, strictly no text, no speech bubbles, no SFX letters, no watermark, no panel borders",
+    "puppet": {
+      "rim_px": 4,
+      "rim_color": [248, 248, 248, 255],
+      "shadow_blur": 8,
+      "shadow_offset": [8, 8],
+      "shadow_color": [0, 0, 0, 170]
+    },
+    "palette": {
+      "stage_bg": "#09090b",
+      "caption_bg": "rgba(8, 8, 10, 0.9)",
+      "caption_text": "#f7f7f7",
+      "caption_border": "rgba(232, 69, 69, 0.52)",
+      "role_bg": "#e84545",
+      "role_text": "#ffffff",
+      "direction_text": "#b8bcc4",
+      "cue_bg": "rgba(12, 12, 16, 0.9)",
+      "cue_text": "#ff7a7a",
+      "card_bg": "rgba(248, 248, 250, 0.95)",
+      "card_text": "#111114",
+      "accent": "#e84545",
+      "progress": "#e84545"
+    },
+    "motion_note": "硬切、冲击帧、速度线与重击抖动，节奏凌厉果断",
+    "atmosphere": "雨丝速度线、网点噪点、高反差闪光帧"
+  },
+  "woodcut": {
+    "name": "表现主义木刻",
+    "tagline": "粗犷刀刻纹理、黑白重压对比、唯一赭红",
+    "suits": "悲剧、战争、社会派现实主义、厚重历史",
+    "prompt_lock_zh": "表现主义黑白木刻版画插画，粗犷有力的木版圆刀刻痕纹理，厚重深沉的黑墨块面与锐利留白，仅用唯一深赭红色做情感焦点，庄严而富有力量的构图，画面中绝对不要出现任何文字、字母、印记、水印或边框",
+    "prompt_lock_en": "Expressionist woodcut printmaking illustration, bold gouged woodblock chisel textures, heavy ink masses and stark carved highlights, monochrome black and aged ivory with a single muted oxblood red focal accent, solemn dramatic composition, strictly no text, no letters, no watermark, no border",
+    "puppet": {
+      "rim_px": 5,
+      "rim_color": [235, 228, 214, 255],
+      "shadow_blur": 10,
+      "shadow_offset": [6, 10],
+      "shadow_color": [0, 0, 0, 165]
+    },
+    "palette": {
+      "stage_bg": "#0d0c0b",
+      "caption_bg": "rgba(12, 11, 10, 0.9)",
+      "caption_text": "#eee7d8",
+      "caption_border": "rgba(178, 58, 46, 0.45)",
+      "role_bg": "#a6382e",
+      "role_text": "#f5efe2",
+      "direction_text": "#c4bba8",
+      "cue_bg": "rgba(16, 14, 13, 0.88)",
+      "cue_text": "#dc8678",
+      "card_bg": "rgba(238, 231, 216, 0.93)",
+      "card_text": "#161412",
+      "accent": "#b23a2e",
+      "progress": "#b23a2e"
+    },
+    "motion_note": "镜头沉缓微倾，切镜克制而有重量感",
+    "atmosphere": "木纹纸肌理、飘雪或灰烬、重压暗角"
+  },
+  "oil-storybook": {
+    "name": "古典厚涂油画",
+    "tagline": "伦勃朗明暗对照、油彩笔触、温暖烛火主光",
+    "suits": "文学名著、历史正剧、人物传记、史诗奇幻",
+    "prompt_lock_zh": "古典厚涂油画绘本插画，伦勃朗式戏剧明暗对照光影，丰富可见的画布油彩笔触质感，温暖琥珀烛火主光与冷青灰暗部环境反光，庄重电影感构图，画面中绝对不要出现任何文字、字母、签名、水印或边框",
+    "prompt_lock_en": "Classical impasto oil painting storybook illustration, Rembrandt chiaroscuro lighting, rich visible brushstroke canvas texture, warm amber candlelight key light against cool slate shadows, painterly cinematic composition, strictly no text, no letters, no signature, no watermark, no border",
+    "puppet": {
+      "rim_px": 3,
+      "rim_color": [236, 219, 186, 200],
+      "shadow_blur": 20,
+      "shadow_offset": [8, 12],
+      "shadow_color": [10, 8, 6, 150]
+    },
+    "palette": {
+      "stage_bg": "#120e0b",
+      "caption_bg": "rgba(20, 15, 11, 0.86)",
+      "caption_text": "#f3e8d2",
+      "caption_border": "rgba(214, 166, 98, 0.38)",
+      "role_bg": "#c98f46",
+      "role_text": "#19120b",
+      "direction_text": "#d4c3a7",
+      "cue_bg": "rgba(24, 18, 13, 0.86)",
+      "cue_text": "#e8bd7a",
+      "card_bg": "rgba(245, 236, 218, 0.92)",
+      "card_text": "#231a12",
+      "accent": "#d49c52",
+      "progress": "#d49c52"
+    },
+    "motion_note": "缓慢推轨、烛火明暗呼吸、光柱微尘漂浮",
+    "atmosphere": "画布肌理、烛光柔光叠层、光柱浮尘"
+  }
+}
