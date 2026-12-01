@@ -55,7 +55,11 @@ pip install Pillow numpy
 python3 scripts/check_env.py
 ```
 
-将本仓库克隆或软链接到你的 Agent skills 目录即可生效，兼容 Cola、Claude Code、Codex、Cursor 等遵循 Agent Skills 规范的客户端。
+将本仓库克隆或软链接到你的 Agent skills 目录即可生效，兼容 Cola、Claude Code、Codex、Cursor 等遵循 Agent Skills 规范的客户端：
+
+```bash
+git clone https://github.com/marswaveai/listenhub-audio-drama.git
+```
 
 ---
 

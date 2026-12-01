@@ -47,6 +47,8 @@ This repository contains **zero hardcoded credentials**.
 ## Quick Start
 
 ```bash
+git clone https://github.com/marswaveai/listenhub-audio-drama.git
+cd listenhub-audio-drama
 pip install Pillow numpy
 python3 scripts/check_env.py
 
